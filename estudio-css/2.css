@@ -1,0 +1,175 @@
+/* [project]/components/world-lexicon/world-lexicon.module.css [app-client] (css) */
+.world-lexicon-module__7o_Voq__page {
+  background: #0e1b27;
+  height: 100dvh;
+  margin: 0;
+}
+
+.world-lexicon-module__7o_Voq__frame {
+  border: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.world-lexicon-module__7o_Voq__page {
+  position: relative;
+}
+
+.world-lexicon-module__7o_Voq__narrative {
+  z-index: 4;
+  color: #eff5f7;
+  box-sizing: border-box;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  background: linear-gradient(#183149f5, #0f2031f5);
+  border: 1px solid #4a6178;
+  border-radius: 16px;
+  width: min(460px, 100% - 32px);
+  padding: 14px 18px;
+  font-size: 16px;
+  line-height: 1.5;
+  position: absolute;
+  top: 64px;
+  left: 16px;
+  box-shadow: 0 10px 30px #0008;
+}
+
+.world-lexicon-module__7o_Voq__narrative p {
+  margin: 0 0 10px;
+}
+
+.world-lexicon-module__7o_Voq__narrative small {
+  color: #b7cad6;
+  font-size: 13px;
+  display: block;
+}
+
+.world-lexicon-module__7o_Voq__narrative button {
+  color: #122435;
+  min-height: 48px;
+  font: inherit;
+  cursor: pointer;
+  background: #efd29a;
+  border: 0;
+  border-radius: 12px;
+  margin-top: 10px;
+  padding: 8px 20px;
+  font-weight: 700;
+  transition: background .15s, transform .1s;
+}
+
+.world-lexicon-module__7o_Voq__narrative button:hover:not(:disabled) {
+  background: #f6dfae;
+}
+
+.world-lexicon-module__7o_Voq__narrative button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.world-lexicon-module__7o_Voq__narrative button:focus-visible {
+  outline-offset: 2px;
+  outline: 3px solid #ffd166;
+}
+
+.world-lexicon-module__7o_Voq__narrative button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+@media (max-width: 650px) {
+  .world-lexicon-module__7o_Voq__narrative {
+    width: calc(100% - 16px);
+    padding: 12px 14px;
+    font-size: 15px;
+    top: 56px;
+    left: 8px;
+  }
+}
+
+.world-lexicon-module__7o_Voq__testing {
+  z-index: 5;
+  color: #eff5f7;
+  background: #122435;
+  border-radius: 8px;
+  padding: 6px 12px;
+  position: absolute;
+  top: 8px;
+  right: 12px;
+}
+
+.world-lexicon-module__7o_Voq__testing a {
+  color: #efd29a;
+}
+
+/* [project]/components/world-lexicon/engine-stage.module.css [app-client] (css) */
+.engine-stage-module__Ok3nGW__stage {
+  background: #0b121b;
+  min-height: 100dvh;
+}
+
+.engine-stage-module__Ok3nGW__engine {
+  z-index: 0;
+  pointer-events: auto;
+  position: fixed;
+  overflow: hidden;
+}
+
+.engine-stage-module__Ok3nGW__stage[data-mode="estudio"] .engine-stage-module__Ok3nGW__engine {
+  border-radius: 11px;
+}
+
+.engine-stage-module__Ok3nGW__engine iframe {
+  border: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.engine-stage-module__Ok3nGW__slot {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+}
+
+.engine-stage-module__Ok3nGW__hidden {
+  display: none;
+}
+
+.engine-stage-module__Ok3nGW__transparent {
+  pointer-events: none;
+  background: none !important;
+}
+
+.engine-stage-module__Ok3nGW__transparent :is(nav, button, a, select, input, textarea, label, details, summary, [role="dialog"], [role="menu"]) {
+  pointer-events: auto;
+}
+
+.engine-stage-module__Ok3nGW__modeError {
+  z-index: 90;
+  color: #ffe4e6;
+  background: #3b1219;
+  border: 1px solid #9f1239;
+  border-radius: 8px;
+  max-width: min(560px, 100vw - 32px);
+  padding: 10px 14px;
+  font: 14px / 1.4 system-ui, sans-serif;
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  box-shadow: 0 6px 20px #0006;
+}
+
+.engine-stage-module__Ok3nGW__modeError button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  background: #9f123955;
+  border: 1px solid #fda4af66;
+  border-radius: 6px;
+  margin-left: 8px;
+  padding: 2px 8px;
+}
+
+/*# sourceMappingURL=components_world-lexicon_0o82aiv._.css.map*/

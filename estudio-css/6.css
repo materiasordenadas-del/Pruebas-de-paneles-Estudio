@@ -1,0 +1,374 @@
+/* Estilos del motor embebido en el mismo origen (WorkspaceManager): estrictamente acotados a .ws-engine-viewport. */
+.ws-engine-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #0b121b;
+}
+.ws-engine-viewport > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+/* Pastilla de telemetría zero-GC (FpsMonitor) dentro del visor compartido. */
+.ws-engine-viewport .fps-monitor-pill {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: #101c28d9;
+  border: 1px solid #354c61;
+  color: #e7f0f6;
+  font: 600 11px/1.25 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .01em;
+  pointer-events: none;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px #0004;
+}
+.ws-engine-viewport .fps-monitor-pill .fps-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+  background: #5fd17a;
+}
+.ws-engine-viewport .fps-monitor-pill[data-state=warming] .fps-dot { background: #89a5bc; }
+.ws-engine-viewport .fps-monitor-pill[data-state=stalled] .fps-dot,
+.ws-engine-viewport .fps-monitor-pill[data-state=throttled] .fps-dot { background: #f0a848; }
+.ws-engine-viewport .fps-monitor-pill[data-state=stalled],
+.ws-engine-viewport .fps-monitor-pill[data-state=throttled] { border-color: #c98a32; }
+.ws-engine-viewport .fps-monitor-pill[data-state=paused] { opacity: .88; border-color: #4b6073; }
+.ws-engine-viewport .fps-monitor-pill[data-state=paused] .fps-dot { background: #93a7ba; }
+.ws-engine-viewport[data-studio="true"] .fps-monitor-pill { top: auto; left: auto; right: 8px; bottom: 48px; }
+.ws-engine-viewport[data-modo="aprendizaje"] .fps-monitor-pill { display: none !important; }
+
+/* Estaciones y clima sobre el visor. */
+.ws-engine-viewport .estaciones-capa { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.ws-engine-viewport .estaciones-capa > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ws-engine-viewport .estaciones-velo.estacion { mix-blend-mode: soft-light; }
+.ws-engine-viewport .estaciones-velo.clima { mix-blend-mode: multiply; }
+.ws-engine-viewport .estaciones-niebla { opacity: 0; background: linear-gradient(to top, #e6eaedf2 0%, #e6eaedb0 35%, #e6eaed40 70%, #e6eaed00 100%); transition: opacity .6s; }
+.ws-engine-viewport .estaciones-rayo { opacity: 0; background: #f4f7ff; mix-blend-mode: screen; }
+.ws-engine-viewport .estaciones-velo { transition: opacity .6s, background-color .6s; }
+/* En Editor/Estudio unificado el control de clima vive dentro del menú Vista (no flota sobre el canvas). */
+.ws-engine-viewport .estaciones-control { display: none; }
+
+/* Barra léxica en vista previa estudiante dentro del Estudio. */
+.ws-engine-viewport .lexico-barra {
+  position: absolute;
+  left: 50%;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 3;
+  width: min(580px, calc(100% - 24px));
+  box-sizing: border-box;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: linear-gradient(180deg, #183149fa, #0f2031fa);
+  border: 1px solid #4a6178;
+  border-radius: 18px;
+  box-shadow: 0 12px 34px #0009, inset 0 1px 0 #ffffff14;
+  color: #eff5f7;
+}
+.ws-engine-viewport .lexico-barra[hidden] { display: none; }
+.ws-engine-viewport .lexico-fila { display: flex; gap: 8px; align-items: stretch; }
+.ws-engine-viewport .lexico-barra button,
+.ws-engine-viewport .lexico-campo { min-height: 46px; border-radius: 10px; font: inherit; }
+.ws-engine-viewport .lexico-barra button { min-width: 48px; padding: 0 14px; background: #1d405f; color: #eff5f7; border: 1px solid #5b768d; cursor: pointer; }
+.ws-engine-viewport .lexico-barra .lexico-enviar { background: #efd29a; color: #122435; border-color: #efd29a; font-weight: 700; }
+.ws-engine-viewport .lexico-campo { flex: 1; min-width: 0; padding: 0 14px; background: #0c1c2b; color: #eff5f7; border: 1px solid #5b768d; font-size: 16px; }
+.ws-engine-viewport .lexico-estado { margin: 0; font-size: 14px; color: #b7cad6; }
+
+/* Selector de tipos de árbol de un lugar del Atlas dentro del menú Vista del Editor. */
+.ws-space-editor .vegetacion-selector { margin-top: 12px; }
+.ws-space-editor .vegetacion-selector .vegetacion-ayuda { font-size: 12px; margin: 2px 0 6px; }
+.ws-space-editor .vegetacion-fila { font-size: 12px; }
+.ws-space-editor .vegetacion-fila span { display: block; color: var(--ed-texto-2, #46535f); margin-bottom: 3px; }
+.ws-space-editor .vegetacion-catalogo table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
+.ws-space-editor .vegetacion-catalogo th,
+.ws-space-editor .vegetacion-catalogo td { padding: 2px 4px; border-bottom: 1px solid var(--ed-borde, #c8d0d8); text-align: left; }
+.ws-space-editor .vegetacion-catalogo td:nth-child(n+3),
+.ws-space-editor .vegetacion-catalogo th:nth-child(n+3) { text-align: right; }
+.ws-space-editor .vegetacion-estado { font-size: 12px; min-height: 1.5em; }
+
+/* Botón y panel plegable de optimización y rendimiento (S6). */
+.ws-engine-viewport .rp-toggle,
+#rendimiento-panel-toggle.rp-toggle {
+  position: absolute;
+  top: 40px;
+  left: 12px;
+  z-index: 9;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #101c28e0;
+  border: 1px solid #3c566d;
+  color: #e7f0f6;
+  font: 600 11px/1.25 system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+  box-shadow: 0 2px 8px #0005;
+}
+#rendimiento-panel-toggle.rp-toggle-barra {
+  position: static;
+  flex: none;
+  margin-left: 8px;
+  padding: 1px 9px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  box-shadow: none;
+}
+#rendimiento-panel-toggle.rp-toggle:hover {
+  background: #192d40;
+  border-color: #6b8dab;
+}
+#rendimiento-panel-toggle.rp-toggle[aria-expanded="true"] {
+  border-color: #efd29a;
+  color: #efd29a;
+}
+.ws-engine-viewport[data-studio="true"] .rp-toggle {
+  top: auto;
+  left: auto;
+  right: 8px;
+  bottom: 78px;
+}
+.ws-engine-viewport[data-modo="aprendizaje"] .rp-toggle,
+.ws-engine-viewport[data-modo="aprendizaje"] .rp-panel,
+body[data-modo="aprendizaje"] #rendimiento-panel-toggle,
+body[data-modo="aprendizaje"] #panel-rendimiento {
+  display: none !important;
+}
+
+#panel-rendimiento.rp-panel {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  bottom: 8px;
+  z-index: 12;
+  width: min(340px, calc(100% - 16px));
+  display: flex;
+  flex-direction: column;
+  background: #0f1b27f2;
+  color: #e7f0f6;
+  border: 1px solid #3c566d;
+  border-radius: 8px;
+  box-shadow: 0 10px 28px #0008;
+  font: 11.5px/1.35 system-ui, -apple-system, sans-serif;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  pointer-events: auto;
+}
+#panel-rendimiento.rp-panel[data-en-overlay="true"] {
+  position: fixed;
+  z-index: 120;
+  pointer-events: auto;
+}
+#panel-rendimiento.rp-panel[hidden] { display: none !important; }
+#panel-rendimiento.rp-panel[data-acoplado="false"] {
+  top: auto;
+  right: auto;
+  left: 12px;
+  bottom: 48px;
+  max-height: min(72%, 540px);
+  border-radius: 10px;
+}
+#panel-rendimiento.rp-panel[data-en-overlay="true"][data-acoplado="false"] {
+  max-height: min(76vh, 580px);
+}
+#panel-rendimiento.rp-panel[data-plegado="true"] {
+  bottom: auto;
+  height: auto !important;
+}
+#panel-rendimiento .rp-cab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  background: #142536;
+  border-bottom: 1px solid #2e4559;
+  flex: none;
+  cursor: grab;
+  user-select: none;
+}
+#panel-rendimiento .rp-cab[data-arrastrando="1"] {
+  cursor: grabbing;
+}
+#panel-rendimiento .rp-titulo {
+  font-size: 12px;
+  color: #efd29a;
+  letter-spacing: .01em;
+}
+#panel-rendimiento .rp-espaciador { flex: 1; }
+#panel-rendimiento .rp-btn-ico {
+  padding: 2px 7px;
+  border: 1px solid #3c566d;
+  border-radius: 4px;
+  background: #192f44;
+  color: #dbe6ef;
+  font: 600 11px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+}
+#panel-rendimiento .rp-btn-ico:hover { background: #24435f; border-color: #6b8dab; }
+#panel-rendimiento .rp-cerrar { font-size: 14px; line-height: 1; padding: 1px 6px; }
+
+#panel-rendimiento .rp-cuerpo {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 10px 10px;
+  display: grid;
+  gap: 9px;
+}
+#panel-rendimiento .rp-cuerpo[hidden] { display: none !important; }
+#panel-rendimiento .rp-bloque {
+  display: grid;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #24384a;
+}
+#panel-rendimiento .rp-bloque:last-child { border-bottom: 0; padding-bottom: 0; }
+#panel-rendimiento .rp-bloque-tit {
+  margin: 0;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: #9eb6c9;
+}
+#panel-rendimiento .rp-grid {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px 6px;
+}
+#panel-rendimiento .rp-lista {
+  margin: 0;
+  display: grid;
+  gap: 4px;
+}
+#panel-rendimiento .rp-kv {
+  background: #132333;
+  border: 1px solid #24384a;
+  border-radius: 5px;
+  padding: 4px 6px;
+  min-width: 0;
+}
+#panel-rendimiento .rp-etq {
+  margin: 0;
+  font-size: 10px;
+  color: #8ea7bb;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#panel-rendimiento .rp-val {
+  margin: 1px 0 0;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: #f0f6fa;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#panel-rendimiento .rp-tabla-wrap {
+  overflow: auto;
+  max-inline-size: 100%;
+  max-block-size: 170px;
+  border: 1px solid #24384a;
+  border-radius: 5px;
+  background: #0c1722;
+}
+#panel-rendimiento .rp-tabla {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 10.5px;
+}
+#panel-rendimiento .rp-tabla th,
+#panel-rendimiento .rp-tabla td {
+  padding: 3px 5px;
+  border-bottom: 1px solid #1c2d3d;
+  white-space: nowrap;
+}
+#panel-rendimiento .rp-tabla thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: #132333;
+}
+#panel-rendimiento .rp-tabla thead th {
+  text-align: right;
+  color: #9eb6c9;
+  font-weight: 600;
+}
+#panel-rendimiento .rp-tabla thead th:first-child { text-align: left; }
+#panel-rendimiento .rp-tabla tbody th {
+  position: sticky;
+  inset-inline-start: 0;
+  background: #0f1d2b;
+  text-align: left;
+  font-weight: 500;
+  color: #d6e4ef;
+}
+#panel-rendimiento .rp-tabla tbody td {
+  text-align: right;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: #e7f0f6;
+}
+#panel-rendimiento .rp-tabla tbody tr[hidden] { display: none; }
+
+#panel-rendimiento .rp-controles {
+  display: grid;
+  gap: 5px;
+  margin-top: 2px;
+}
+#panel-rendimiento .rp-ctrl-fila {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+#panel-rendimiento .rp-ctrl-fila select {
+  background: #132333;
+  color: #f0f6fa;
+  border: 1px solid #3c566d;
+  border-radius: 4px;
+  padding: 3px 6px;
+  font: inherit;
+}
+#panel-rendimiento .rp-ctrl-chk {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #d6e4ef;
+  cursor: pointer;
+}
+#panel-rendimiento .rp-ctrl-acciones {
+  display: flex;
+  gap: 6px;
+  margin-top: 2px;
+}
+#panel-rendimiento .rp-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid #3c566d;
+  border-radius: 5px;
+  background: #193148;
+  color: #f0f6fa;
+  font: 600 11px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+#panel-rendimiento .rp-btn:hover:not(:disabled) { background: #234463; border-color: #6b8dab; }
+#panel-rendimiento .rp-btn:disabled { opacity: .5; cursor: wait; }

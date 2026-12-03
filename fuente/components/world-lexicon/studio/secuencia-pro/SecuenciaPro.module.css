@@ -1,0 +1,267 @@
+/* Secuencia Pro — tema claro del Estudio. Sol ámbar, luna violeta, sonido verde azulado: se distinguen por luminosidad. */
+.pro {
+  --sun: #b86a00;
+  --sun-soft: rgba(232, 160, 40, .16);
+  --moon: #5b47c2;
+  --sound: #1f6f6a;
+  --sound-soft: #dcefed;
+  --sound-line: #0f4f4a;
+}
+
+.badge {
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: .04em;
+  color: #fff;
+  background: #2b2a27;
+  border-radius: 4px;
+  padding: 2px 5px;
+  margin-right: 2px;
+}
+
+.fit {
+  font-size: 11.5px !important;
+  padding: 0 6px !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 5px;
+}
+
+.tallLabel {
+  flex-direction: column;
+  align-items: flex-start !important;
+  justify-content: center;
+  gap: 3px;
+}
+
+.tallLabel small {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 450;
+  color: var(--text3);
+}
+
+.dotSun, .dotMoon {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--sun);
+}
+
+.dotMoon { background: var(--moon); }
+
+.clipFrame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.clipFrame[data-selected='true'] {
+  outline: 2px solid #111110;
+  outline-offset: -2px;
+}
+
+/* ——— Luz ——— */
+.lightLane {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(180deg, #fbf7ee 0%, #f2f0fb 100%);
+  border: 1px solid #ddd6c4;
+  border-radius: 6px;
+}
+
+.lightLane svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.lightGrid { stroke: #d9d5ca; stroke-width: 1; stroke-dasharray: 4 6; vector-effect: non-scaling-stroke; }
+.sunArea { fill: var(--sun-soft); }
+.sunLine, .moonLine { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.sunLine { stroke: var(--sun); }
+.moonLine { stroke: var(--moon); stroke-dasharray: 5 3; }
+
+.lightLabel {
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  max-width: calc(100% - 30px);
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #3a332a;
+  pointer-events: none;
+}
+
+.lightLabel em, .soundLabel em {
+  font-style: normal;
+  font-weight: 450;
+  color: #6b6458;
+}
+
+.lightKey {
+  position: absolute;
+  right: 9px;
+  width: 11px;
+  height: 11px;
+  /* El Estudio da a todo botón min-height: 34px y border-radius: 8px (StoryStudio.module.css, :where(.studioScope) button). */
+  min-height: 0;
+  min-width: 0;
+  border-radius: 2px;
+  padding: 0;
+  margin: -5.5px 0 0;
+  transform: rotate(45deg);
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .25);
+  cursor: ns-resize;
+  z-index: 2;
+}
+
+.lightKey[data-channel='sol'] { background: var(--sun); }
+.lightKey[data-channel='luna'] { background: var(--moon); right: 22px; }
+.lightKey:hover, .lightKey:focus-visible { outline: 2px solid #111110; outline-offset: 1px; }
+
+/* ——— Sonido ——— */
+.soundLane {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #f4f9f8;
+  border: 1px solid #a8d0cc;
+  border-radius: 6px;
+}
+
+.soundBody {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  background: var(--sound-soft);
+  pointer-events: none;
+}
+
+.soundLabel {
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  max-width: calc(100% - 12px);
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--sound-line);
+  pointer-events: none;
+}
+
+.volumeLine {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 10px;
+  min-height: 0;
+  border-radius: 0;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(transparent 4px, var(--sound) 4px, var(--sound) 6px, transparent 6px);
+  cursor: ns-resize;
+  z-index: 2;
+}
+
+.volumeLine:hover, .volumeLine:focus-visible {
+  background: linear-gradient(transparent 3px, var(--sound-line) 3px, var(--sound-line) 7px, transparent 7px);
+  outline: none;
+}
+
+/* ——— Menú contextual de carril ——— */
+.laneMenu {
+  position: fixed;
+  z-index: 1000;
+  min-width: 248px;
+  max-width: 320px;
+  max-height: min(560px, calc(100vh - 16px));
+  overflow: auto;
+  padding: 5px;
+  background: #fff;
+  border: 1px solid #d8d6d0;
+  border-radius: 9px;
+  box-shadow: 0 10px 30px rgba(20, 18, 14, .16);
+  font-size: 12.5px;
+  color: #22211e;
+}
+
+.laneMenuTitle {
+  padding: 6px 8px 7px;
+  font-weight: 650;
+  border-bottom: 1px solid #ecebe7;
+  margin-bottom: 4px;
+}
+
+.laneMenuHeading {
+  padding: 7px 8px 3px;
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: #74716a;
+}
+
+.laneMenu hr { border: 0; border-top: 1px solid #ecebe7; margin: 4px 0; }
+
+.laneMenu > button {
+  display: flex;
+  width: 100%;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+}
+
+.laneMenu > button small { color: #74716a; font-size: 11px; }
+.laneMenu > button:hover:not(:disabled), .laneMenu > button:focus-visible { background: #f1f0ec; outline: none; }
+.laneMenu > button:disabled { color: #a9a69e; }
+.laneMenu > button[data-danger] { color: #a3261b; }
+.laneMenu > button[data-checked]::after { content: '✓'; font-weight: 700; }
+
+.laneMenuRow {
+  display: grid;
+  grid-template-columns: 88px 1fr;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+}
+
+.laneMenuRow > span { color: #55524b; }
+.laneMenuRow > div { display: flex; flex-wrap: wrap; gap: 3px; }
+
+.laneMenuRow button {
+  padding: 3px 7px;
+  border: 1px solid #dcdad4;
+  border-radius: 5px;
+  background: #fff;
+  font: inherit;
+  font-size: 11.5px;
+  color: inherit;
+}
+
+.laneMenuRow button:hover, .laneMenuRow button:focus-visible { background: #f1f0ec; outline: none; }
+.laneMenuRow button[aria-checked='true'] { background: #22211e; border-color: #22211e; color: #fff; }
