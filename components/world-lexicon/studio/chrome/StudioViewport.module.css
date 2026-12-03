@@ -1,0 +1,551 @@
+.viewport {
+  grid-area: viewport;
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  margin: 6px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+  background: #e8e8e4;
+}
+
+.viewport.inWorkspace {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+}
+
+.viewport iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.viewport[data-animation-menu] > :is(.viewportTop, .stageCorner, .transport) {
+  visibility: hidden;
+}
+
+.viewport[data-animation-menu='body'] {
+  top: 124px;
+}
+
+@media (max-width: 1100px) {
+  .viewport[data-animation-menu='body'] {
+    top: 166px;
+  }
+}
+
+.noScenario {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px;
+  text-align: center;
+  background: #e8e8e4;
+  color: var(--text);
+  pointer-events: auto;
+}
+
+.noScenario strong {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.noScenario p {
+  margin: 0;
+  color: var(--text3);
+  font-size: 13px;
+}
+
+.noScenario select {
+  min-width: 220px;
+  max-width: 100%;
+}
+
+.retryViewer {
+  position: absolute;
+  left: 12px;
+  top: 52px;
+  z-index: 5;
+  background: #fff;
+  pointer-events: auto;
+}
+
+.edgeRevealRight {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 4;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--text);
+  font-size: 11.5px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+  pointer-events: auto;
+}
+
+.edgeRevealRight:hover {
+  background: #fff;
+}
+
+.viewportTop {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 8px;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.viewportTop > * {
+  pointer-events: auto;
+}
+
+.cameraChip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 220px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  font-size: 10.5px;
+  color: var(--text3);
+}
+
+.cameraChip strong {
+  display: block;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  margin-top: 2px;
+}
+
+.viewportTools {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 100%;
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.viewportTools button {
+  white-space: nowrap;
+}
+
+.viewportTop button {
+  min-height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  font-size: 11.5px;
+}
+
+.viewportTop button:hover,
+.viewportTop button[aria-pressed='true'] {
+  background: var(--hover);
+}
+
+.viewportTop button svg {
+  width: 13px;
+  height: 13px;
+}
+
+.layoutOptions {
+  position: relative;
+  font-size: 12px;
+}
+
+.layoutOptions > summary {
+  list-style: none;
+  cursor: pointer;
+  min-height: 26px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.layoutOptions > summary:hover {
+  background: var(--hover);
+}
+
+.layoutOptions > div {
+  position: absolute;
+  right: 0;
+  top: 38px;
+  z-index: 12;
+  width: 230px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+  color: var(--text);
+}
+
+.layoutOptions label {
+  display: block;
+  margin: 0 0 12px;
+  color: var(--text2);
+}
+
+.layoutOptions input {
+  width: 100%;
+  margin-top: 7px;
+  accent-color: #111110;
+}
+
+.layoutOptions button {
+  width: 100%;
+  border: 1px solid var(--line2);
+  min-height: 26px;
+}
+
+.layoutOptions .layoutCheck {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.layoutOptions .layoutCheck input {
+  width: auto;
+  margin: 0;
+}
+
+.pickBanner {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 8px 7px 14px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 13px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.pickBanner button {
+  min-height: 28px;
+  font-size: 12px;
+}
+
+.cameraGizmoBar {
+  position: absolute;
+  top: 56px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 7px 5px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.96);
+  border: 1px solid var(--line);
+  color: var(--text);
+  font-size: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  white-space: nowrap;
+  pointer-events: auto;
+}
+
+.cameraGizmoLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text2);
+}
+
+.cameraGizmoLabel strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.cameraGizmoDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #b388ff;
+  border: 1px solid #7e4ce6;
+}
+
+.cameraGizmoModes {
+  display: inline-flex;
+  gap: 4px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.05);
+}
+
+.cameraGizmoModes button {
+  min-height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cameraGizmoModes button[aria-pressed='true'] {
+  background: #111110;
+  color: #fff;
+}
+
+.cameraGizmoClose {
+  min-width: 26px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text2);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.cameraGizmoClose:hover {
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--text);
+}
+
+.stageCorner {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--text2);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  pointer-events: none;
+}
+
+.liveDot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #1a7f4b;
+  margin-right: 0;
+}
+
+.transport {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--line);
+  padding: 3px 10px 3px 3px;
+  border-radius: 10px;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  pointer-events: auto;
+}
+
+.transport button {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.transport button:nth-child(2) {
+  background: #111110;
+  color: #fff;
+}
+
+.transport button:nth-child(2):hover {
+  background: #2b2b29;
+}
+
+.transport > span:last-child {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text3);
+}
+
+.transportDivider {
+  height: 22px;
+  width: 1px;
+  background: var(--line);
+}
+
+.studentTransport {
+  top: 12px;
+  bottom: auto;
+}
+
+.studentDialogue {
+  position: absolute;
+  left: 50%;
+  bottom: 40px;
+  transform: translateX(-50%);
+  width: min(680px, calc(100% - 36px));
+  padding: 17px 22px;
+  background: #102233f2;
+  border: 1px solid #58758d;
+  border-radius: 10px;
+  box-shadow: 0 8px 35px #0007;
+  pointer-events: auto;
+}
+
+.studentDialogueObjectOpen {
+  bottom: 190px;
+}
+
+.studentDialogue > small {
+  font-size: 11px;
+  color: #9ac4f2;
+}
+
+.readingLine {
+  font-size: 19px;
+  margin: 6px 0 14px;
+  color: #eef5fb;
+}
+
+.readingLine button {
+  border: 0;
+  background: transparent;
+  font-size: inherit;
+  min-height: 0;
+  padding: 0 1px;
+  margin: 0;
+  color: inherit;
+  border-bottom: 1px dotted #8eabc4;
+}
+
+.studentDialogue .gatePrompt {
+  font-size: 12px;
+  color: #b9cbdc;
+}
+
+.studentDialogue button {
+  margin: 4px 7px 0 0;
+  min-height: 36px;
+}
+
+.studentDialogue input {
+  background: #172d40;
+  color: white;
+  border: 1px solid #4b6a83;
+  padding: 8px;
+  border-radius: 5px;
+  margin-right: 8px;
+}
+
+.primary {
+  background: #111110;
+  border-color: #111110;
+  color: #fff;
+}
+
+.primary:hover {
+  background: #2b2b29;
+  border-color: #2b2b29;
+}
+
+.objectContinue {
+  position: absolute;
+  bottom: 156px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #286ed3;
+  border: 1px solid #69a3f3;
+  min-height: 34px;
+  padding: 6px 18px;
+  white-space: nowrap;
+  z-index: 4;
+  pointer-events: auto;
+}
+
+.studentReplay {
+  position: absolute;
+  left: 12px;
+  top: 12px;
+  background: #17304bea;
+  font-size: 11px;
+  pointer-events: auto;
+}
+
+@media (max-width: 1150px) {
+  .stageCorner {
+    display: none;
+  }
+
+  .transport {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 850px) {
+  .studentDialogue > p {
+    font-size: 17px;
+  }
+}

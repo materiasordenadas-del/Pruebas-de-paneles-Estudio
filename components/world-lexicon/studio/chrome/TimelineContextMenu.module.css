@@ -1,0 +1,245 @@
+/* ==========================================================================
+   Menú contextual de la línea de tiempo (Secuencia).
+   Usa Popover API + CSS Anchor Positioning (con fallback JS para navegadores
+   sin position-area) y focusgroup="menu nomemory" siguiendo modern-web-guidance.
+   ========================================================================== */
+
+.anchor {
+  position: fixed;
+  inline-size: 0;
+  block-size: 0;
+  pointer-events: none;
+}
+
+.popover,
+.submenu {
+  margin: 0;
+  padding: 5px;
+  min-inline-size: 238px;
+  max-inline-size: min(310px, calc(100vw - 16px));
+  max-block-size: calc(100vh - 20px);
+  overflow-y: auto;
+  border: 1px solid var(--studio-line-strong, #d4d4cf);
+  border-radius: 10px;
+  background: var(--studio-bg, #ffffff);
+  color: var(--studio-text, #111110);
+  box-shadow: 0 12px 32px rgba(17, 17, 16, 0.14), 0 2px 6px rgba(17, 17, 16, 0.08);
+  font-family: var(--studio-font, Inter, "Segoe UI", system-ui, sans-serif);
+  font-size: 12.5px;
+  line-height: 1.35;
+}
+
+.submenu {
+  min-inline-size: 214px;
+  overflow: visible;
+}
+
+/* Posicionamiento con CSS Anchor Positioning cuando está soportado */
+@supports (position-area: block-end) {
+  .popover {
+    inset: auto;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+
+  .popover[data-source='button'] {
+    position-area: block-start span-inline-start;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+
+  .submenu {
+    inset: auto;
+    position-area: inline-end span-block-end;
+    position-try-fallbacks: flip-inline, flip-block, --timeline-submenu-below;
+  }
+}
+
+@position-try --timeline-submenu-below {
+  position-area: block-end span-inline-end;
+  margin-inline-start: 1rem;
+  min-inline-size: 0;
+  max-inline-size: calc(100% - 1rem);
+}
+
+/* Fallback cuando el navegador no soporta position-area */
+@supports not (position-area: block-end) {
+  .popover,
+  .submenu {
+    position: fixed;
+    inset: auto;
+  }
+}
+
+/* Fallback visual para navegadores sin :popover-open */
+@supports not selector(:popover-open) {
+  .popover:not([data-fallback-open='true']),
+  .submenu:not([data-fallback-open='true']) {
+    display: none;
+  }
+  .popover[data-fallback-open='true'],
+  .submenu[data-fallback-open='true'] {
+    display: block;
+    position: fixed;
+    z-index: 1200;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .popover,
+  .submenu {
+    opacity: 0;
+    transition: opacity, translate, display, overlay;
+    transition-duration: 0.12s;
+    transition-behavior: allow-discrete;
+  }
+
+  @supports selector(:popover-open) {
+    .popover,
+    .submenu {
+      translate: 0 -0.2rem;
+    }
+
+    .popover:popover-open,
+    .submenu:popover-open {
+      opacity: 1;
+      translate: 0 0;
+      transition-duration: 0.09s;
+    }
+
+    @starting-style {
+      .popover:popover-open,
+      .submenu:popover-open {
+        opacity: 0;
+        translate: 0 -0.2rem;
+      }
+    }
+  }
+}
+
+.menu {
+  --menu-icon-size: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 9px 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--studio-line, #e7e7e3);
+}
+
+.headerTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--studio-text, #111110);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.headerMeta {
+  font-size: 11px;
+  color: var(--studio-text-muted, #686862);
+  font-variant-numeric: tabular-nums;
+}
+
+.menu > button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  min-height: 28px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--studio-text, #111110);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.menu > button:hover:not(:disabled),
+.menu > button[aria-expanded='true']:not(:disabled) {
+  background: var(--studio-hover, #efefec);
+}
+
+.menu > button:focus-visible {
+  outline: 2px solid #111110;
+  outline-offset: -2px;
+  background: var(--studio-hover, #efefec);
+}
+
+.menu > button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.menu > button.danger {
+  color: var(--studio-err, #b42318);
+}
+
+.menu > button.danger:hover:not(:disabled),
+.menu > button.danger:focus-visible {
+  background: var(--studio-err-bg, #fdf1ef);
+}
+
+.menu > button[role='menuitemcheckbox']::before {
+  content: '';
+  flex: none;
+  inline-size: var(--menu-icon-size);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.menu > button[role='menuitemcheckbox'][aria-checked='true']::before {
+  content: '✓';
+}
+
+.icon {
+  flex: none;
+  inline-size: var(--menu-icon-size);
+  block-size: var(--menu-icon-size);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--studio-text-secondary, #4f4f4a);
+}
+
+.danger .icon {
+  color: var(--studio-err, #b42318);
+}
+
+.icon svg {
+  width: 14px;
+  height: 14px;
+}
+
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hint {
+  margin-inline-start: auto;
+  padding-inline-start: 14px;
+  font-size: 11px;
+  color: var(--studio-text-muted, #686862);
+  font-variant-numeric: tabular-nums;
+}
+
+.menu > hr {
+  margin: 4px 6px;
+  border: 0;
+  border-top: 1px solid var(--studio-line, #e7e7e3);
+}

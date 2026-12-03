@@ -1,0 +1,225 @@
+.rightDock {
+  grid-area: right;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  background: #fff;
+  border-left: 1px solid var(--line);
+  position: relative;
+  overflow: hidden;
+}
+
+.rightGrip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 7px;
+  z-index: 4;
+  cursor: col-resize;
+  touch-action: none;
+  transition: background 0.12s;
+}
+
+.rightGrip:hover,
+.rightGrip[data-dragging='true'] {
+  background: rgba(17, 17, 16, 0.22);
+}
+
+.panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.properties {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+}
+
+.panelHeading {
+  height: 38px;
+  padding: 0 16px 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 0;
+  flex-shrink: 0;
+}
+
+.panelHeading h2 {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.05px;
+  color: var(--text);
+}
+
+.panelHeading > button {
+  min-height: 28px;
+  width: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text3);
+  border-radius: 7px;
+}
+
+.panelHeading > button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+  height: auto;
+  margin: 0 20px 6px;
+  padding: 3px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--sunk);
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs button {
+  flex: none;
+  height: 30px;
+  min-height: 30px;
+  min-width: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text2);
+  font-size: 12.5px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tabs button:hover {
+  background: none;
+  color: var(--text);
+}
+
+.tabs button[aria-pressed='true'] {
+  background: #fff;
+  border: 0;
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+.inspector {
+  padding: 8px 20px 16px;
+  overflow: auto;
+  flex: 1;
+}
+
+.inspector :where(label) {
+  display: block;
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 500;
+  margin: 12px 0 0;
+}
+
+.inspector :where(label > input:not([type='checkbox']):not([type='range']), select) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  background: #fff;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+  outline-offset: 2px;
+}
+
+.inspector :where(label > input[type='range']) {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: #fff;
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+  outline-offset: 2px;
+  accent-color: #111110;
+}
+
+.inspector :where(h3) {
+  margin-top: 4px;
+}
+
+.inspector :where(h4) {
+  margin: 16px 0 4px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.inspector > :where(button) {
+  margin-top: 10px;
+}
+
+.inspector :where(details > summary) {
+  cursor: pointer;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.wideButton {
+  width: 100%;
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+.worldLinks {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 0 9px;
+  font-size: 12.5px;
+}
+
+.worldLinks a {
+  color: var(--text2);
+  text-decoration: underline;
+  text-decoration-color: var(--line2);
+  text-underline-offset: 3px;
+}
+
+.worldLinks a:hover {
+  color: var(--text);
+}
+
+.hint {
+  color: var(--text3);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 0;
+  margin: 9px 0 15px;
+}
+
+@media (max-width: 900px) {
+  .rightGrip {
+    display: none;
+  }
+}

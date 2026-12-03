@@ -1,0 +1,45 @@
+.optionEditor {
+  padding: 8px;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--side);
+  display: grid;
+  gap: 6px;
+}
+
+.optionEditor label {
+  margin: 0;
+}
+
+.danger {
+  color: var(--err);
+  border-color: #efc9c4;
+  background: #fff;
+}
+
+.danger:hover {
+  background: #fdf1ef;
+  border-color: #e3a59d;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.check input {
+  accent-color: #111110;
+}
+
+.hint {
+  color: var(--text3);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 0;
+  margin: 9px 0 15px;
+}

@@ -1,0 +1,151 @@
+.workshopPathPanel {
+  height: 100%;
+  padding: 20px;
+  overflow: auto;
+  background: #fff;
+}
+
+:global(#colRight):has(> .workshopPathPanel) > :not(.workshopPathPanel) {
+  display: none !important;
+}
+
+.pathControls {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.inspectorTitle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 8px 0 12px;
+}
+
+.inspectorTitle h3 {
+  font-size: 14px;
+}
+
+.inspectorTitle small {
+  font-size: 9px;
+}
+
+.objectIcon {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: var(--sunk);
+  color: var(--text2);
+}
+
+.objectIcon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.buttonGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.buttonGrid button,
+.inlineButtons button,
+.autoActing button {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.inlineButtons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inlineButtons button svg {
+  width: 13px;
+  height: 13px;
+}
+
+.inlineButtons button[aria-pressed='true'] {
+  background: #111110;
+  border-color: #111110;
+  color: #fff;
+}
+
+.twoColumns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.autoActing {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0;
+}
+
+.autoActing label.check {
+  margin: 0;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.check input {
+  accent-color: #111110;
+}
+
+.danger {
+  color: var(--err);
+  border-color: #efc9c4;
+  background: #fff;
+}
+
+.danger:hover {
+  background: #fdf1ef;
+  border-color: #e3a59d;
+}
+
+.issueNote {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fdf3dc;
+  border: 1px solid #f3d89b;
+  color: #7a4a06;
+  font-size: 12px;
+}
+
+.issueNote[data-severe='true'] {
+  background: #fdf1ef;
+  border-color: #efc9c4;
+  color: var(--err);
+}
+
+.coordinates {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.hint {
+  color: var(--text3);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 0;
+  margin: 9px 0 15px;
+}

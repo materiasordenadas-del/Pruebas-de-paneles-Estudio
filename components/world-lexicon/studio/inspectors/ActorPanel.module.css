@@ -1,0 +1,71 @@
+.inlineButtons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inlineButtons button {
+  min-height: 30px;
+  font-size: 12px;
+  padding: 0 10px;
+}
+
+.hint {
+  color: var(--text3);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 0;
+  margin: 9px 0 15px;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.check input {
+  accent-color: #111110;
+}
+
+.wideButton {
+  width: 100%;
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+.danger {
+  color: var(--err);
+  border-color: #efc9c4;
+  background: #fff;
+}
+
+.danger:hover {
+  background: #fdf1ef;
+  border-color: #e3a59d;
+}
+
+.vectorFields {
+  display: flex;
+  gap: 8px;
+}
+
+.vectorFields label {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+  font-size: 11px;
+}
+
+.vectorFields input {
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+}

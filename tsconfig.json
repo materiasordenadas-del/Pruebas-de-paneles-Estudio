@@ -1,1 +1,1 @@
-{ "compilerOptions": { "baseUrl": ".", "paths": { "@/*": ["../../*", "fuente/*"], "@real/*": ["../../*"] }, "jsx": "react-jsx", "target": "es2020", "module": "esnext", "moduleResolution": "bundler", "resolveJsonModule": true, "allowJs": true, "noEmit": true } }
+{ "compilerOptions": { "jsx": "react-jsx", "module": "esnext", "moduleResolution": "bundler", "target": "es2022", "strict": false, "skipLibCheck": true, "noEmit": true, "baseUrl": ".", "paths": { "@/*": ["*"], "@real/*": ["*"] } }, "include": ["banco", "components", "features", "lib", "shared"] }

@@ -1,0 +1,520 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
+import { checkDirection } from '@/features/story-studio/checks';
+import type { Cue, Shot, StudioSource, Vec3 } from '@/features/story-studio/model';
+import type { WorldLexiconService } from '@/features/world-lexicon';
+import type { EngineHost } from '../EngineStage';
+import type { HistoriaAbierta } from '../HistoriaInicio';
+import type { WorkshopRequest } from '../shell-contracts';
+import type { WorkspaceHistoriaPresentation, WorkspaceHistoriaSlots } from '../workspace/WorkspaceManager';
+import { StudioWorkshop } from '../StudioWorkshop';
+import { normalizeWorkshopInsets } from '../workspace-layout';
+import { StudioDock } from './chrome/StudioDock';
+import { StudioLeftDock } from './chrome/StudioLeftDock';
+import { StudioToolbar } from './chrome/StudioToolbar';
+import { StudioViewport } from './chrome/StudioViewport';
+import { useCharacterImport } from './hooks/useCharacterImport';
+import { useDirectorPlayback } from './hooks/useDirectorPlayback';
+import { useStoryDocument } from './hooks/useStoryDocument';
+import { useStoryPersistence } from './hooks/useStoryPersistence';
+import { useStudioCommands } from './hooks/useStudioCommands';
+import { useStudioEngineBridge } from './hooks/useStudioEngineBridge';
+import { useStudioLayout } from './hooks/useStudioLayout';
+import { useStudioShortcuts } from './hooks/useStudioShortcuts';
+import { useStudioWorkshops } from './hooks/useStudioWorkshops';
+import { ActorPanel } from './inspectors/ActorPanel';
+import { CameraPanel } from './inspectors/CameraPanel';
+import { InspectorContainer } from './inspectors/InspectorContainer';
+import { InteractionPanel } from './inspectors/InteractionPanel';
+import { LifePanel } from './inspectors/LifePanel';
+import { MomentPanel } from './inspectors/MomentPanel';
+import { ScenePanel } from './inspectors/ScenePanel';
+import { WorkshopPathPanel } from './inspectors/WorkshopPathPanel';
+import { StudioModals } from './modals/StudioModals';
+import {
+  FLOW_VIEWS,
+  STUDIO_TABS,
+  type Confirmation,
+  type DockTab,
+  type FlowView,
+  type LibraryTab,
+  type RailPanel,
+  type StudioTab,
+} from './studio-constants';
+import './tokens.css';
+import styles from './StoryStudio.module.css';
+
+export type StoryStudioProps = {
+  viewerUrl: string;
+  service: WorldLexiconService;
+  owner: string;
+  sources?: StudioSource[];
+  host?: EngineHost;
+  historia: HistoriaAbierta;
+  onOpenHistoria: (h: HistoriaAbierta) => void;
+  onCloseHistoria: () => void;
+  toolbar?: HTMLElement | null;
+  workshopRequest?: WorkshopRequest;
+  onWorkshopChange?: (editor: 'body' | 'face' | null) => void;
+  flushWorkshopRef?: { current: ((reason: string) => Promise<boolean>) | null };
+  onDirtyChange?: (dirty: boolean) => void;
+  workspaceSlots?: WorkspaceHistoriaSlots | null;
+  inWorkspaceHost?: boolean;
+  onWorkspacePresentation?: (presentation: WorkspaceHistoriaPresentation) => void;
+};
+
+/**
+ * Orquestador ligero de Story Studio (<300 L): conecta los hooks de documento, reproducción,
+ * motor 3D, talleres, persistencia, importación de personajes, atajos y layout con las vistas aisladas.
+ */
+export function StoryStudio({
+  viewerUrl, service, owner, sources = [], historia, onOpenHistoria, onCloseHistoria, host, toolbar = null, workshopRequest, onWorkshopChange,
+  flushWorkshopRef, onDirtyChange, workspaceSlots = null, inWorkspaceHost = false, onWorkspacePresentation,
+}: StoryStudioProps) {
+  const [historiaName] = useState(historia.file.name);
+  const [tab, setTab] = useState<StudioTab>(() => STUDIO_TABS.find(t => t === historia.file.ui?.tab) ?? 'scene');
+  const [railPanel, setRailPanel] = useState<RailPanel>('story');
+  const [dockTab, setDockTab] = useState<DockTab>('sequence');
+  const [flowView, setFlowView] = useState<FlowView>(() => FLOW_VIEWS.find(v => v === historia.file.ui?.flowView) ?? 'scenes');
+  const [library, setLibrary] = useState<LibraryTab>('characters');
+  const [status, setStatus] = useState('Conectando con el escenario…');
+  const [fileMenu, setFileMenu] = useState(false);
+  const [soundUrl, setSoundUrl] = useState('');
+  const [soundPicker, setSoundPicker] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [scriptOpen, setScriptOpen] = useState(false);
+  const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [focusWithLine, setFocusWithLine] = useState(true);
+  const [magnet, setMagnet] = useState(true);
+  const [cueClipboard, setCueClipboard] = useState<Cue | null>(null);
+  const [dragSequence, setDragSequence] = useState<string | null>(null);
+  const [hasWorkshopFlag, setHasWorkshopFlag] = useState(false);
+  const [sceneLiveFlag, setSceneLiveFlag] = useState(false);
+
+  const active = !host || host.mode === 'estudio';
+  const activeRef = useRef(active); activeRef.current = active;
+  const keyHandler = useRef<(e: KeyboardEvent) => void>(() => {});
+  const dirtyProxy = useRef(false);
+  const studentProxy = useRef(false);
+  const playheadProxy = useRef(0);
+  const setReleaseIdProxy = useRef<(id: string | null) => void>(() => {});
+  const resetAnswerProxy = useRef<() => void>(() => {});
+  const resetReadyProxy = useRef<() => void>(() => {});
+  const sendProxy = useRef<(type: string, data?: Record<string, unknown>) => boolean>(() => false);
+  const captureProxy = useRef<(fn: (value: { shot: Shot; position: Vec3 }) => void) => void>(() => {});
+  const connectedProxy = useRef(false);
+  const playbackSceneIdProxy = useRef<() => string>(() => '');
+
+  const layout = useStudioLayout(host, historia.file.ui?.panelWidths);
+  const doc = useStoryDocument({
+    historia, owner, sources, setStatus, setTab, setFlowView, setConfirmation,
+    onProjectMutated: () => setReleaseIdProxy.current(null),
+    onSelectSequenceReset: () => resetAnswerProxy.current(),
+    isDirty: () => dirtyProxy.current, isStudent: () => studentProxy.current, getPlayhead: () => playheadProxy.current,
+  });
+  const pb = useDirectorPlayback({
+    owner, project: doc.project, source: doc.source, sequenceId: doc.sequenceId, sceneZoneId: doc.scene.zoneId,
+    active, ready: false, editableDialogue: doc.editableDialogue, editableSentence: doc.editableSentence,
+    setStatus, onDirectorReset: () => resetReadyProxy.current(),
+  });
+  studentProxy.current = pb.student;
+  playheadProxy.current = pb.playhead;
+  resetAnswerProxy.current = () => pb.setAnswer('');
+  playbackSceneIdProxy.current = () => pb.playbackRef.current.stage.sceneId;
+
+  const chars = useCharacterImport({
+    scene: doc.scene, connected: connectedProxy.current, activeRef, studentRef: pb.studentRef,
+    projectRef: doc.projectRef, sourceRef: doc.sourceRef, playbackSceneIdRef: () => playbackSceneIdProxy.current(),
+    change: doc.change, changeRef: doc.changeRef,
+    send: useCallback((t, d) => sendProxy.current(t, d), []),
+    capture: useCallback(fn => captureProxy.current(fn), []),
+    setActorId: doc.setActorId, setTab, setStatus, defaultCharacterId: doc.actor?.characterId,
+  });
+  const engine = useStudioEngineBridge({
+    viewerUrl, service, host, externalStageSlotEl: workspaceSlots?.centerSlotEl ?? null, active, activeRef, hasWorkshop: hasWorkshopFlag, sceneLive: sceneLiveFlag,
+    project: doc.project, projectRef: doc.projectRef, source: doc.source, scene: doc.scene, sequence: doc.sequence,
+    list: doc.list, renderedZone: pb.renderedZone, student: pb.student, studentRef: pb.studentRef,
+    playback: pb.playback, playbackRef: pb.playbackRef, director: pb.director, setPlayback: pb.setPlayback,
+    setObjectTouch: pb.setObjectTouch, setObjectOpen: pb.setObjectOpen, tab, setTab,
+    onOpenRightPanel: () => {
+      layout.setFocusMode(false);
+      layout.updateStudioLayout({ rightCollapsed: false });
+    },
+    actorId: doc.actorId, setActorId: doc.setActorId, selectedCueId: doc.selectedCueId, setSelectedCueId: doc.setSelectedCueId,
+    select: doc.select, edit: doc.edit, editLife: doc.editLife, apply: doc.apply, changeRef: doc.changeRef,
+    keyHandler, setStatus, setCharacters: chars.setCharacters, setCharacterClips: chars.setCharacterClips,
+    setCharacterModels: chars.setCharacterModels, characterImports: chars.characterImports, characterDrop: chars.characterDrop,
+  });
+  sendProxy.current = engine.send;
+  captureProxy.current = engine.capture;
+  connectedProxy.current = engine.connected;
+  resetReadyProxy.current = () => engine.setReady(false);
+  useEffect(() => {
+    if (!engine.connected || !host) return;
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => host.notifyStudioSynced());
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [engine.connected, host]);
+
+  useEffect(() => {
+    if (pb.playback.state !== 'playing' || !engine.ready) return;
+    let last = performance.now(), elapsed = 0;
+    const tick = window.setInterval(() => {
+      const now = performance.now(); elapsed += Math.min((now - last) / 1000, 0.25); last = now;
+      pb.setPlayback(pb.director.current.tick(elapsed)); elapsed = 0;
+    }, 100);
+    return () => window.clearInterval(tick);
+  }, [pb.playback.state, engine.ready, pb.director, pb.setPlayback]);
+
+  const ws = useStudioWorkshops({
+    historiaId: historia.file.id, historiaName, host, active, connected: engine.connected, ready: engine.ready,
+    student: pb.student, setStudent: pb.setStudent, playbackState: pb.playback.state, playbackTime: pb.playback.time,
+    playhead: pb.playhead, project: doc.project, projectRef: doc.projectRef, scene: doc.scene, sequence: doc.sequence,
+    actor: doc.actor, selectedCue: doc.selectedCue, characterModels: chars.characterModels, catalogModel: chars.catalogModel,
+    changeRef: doc.changeRef, pause: pb.pause, pauseIfRunning: pb.pauseIfRunning,
+    setActorId: doc.setActorId, setSelectedCueId: doc.setSelectedCueId, setTab, setStatus,
+    setFileMenu, setShortcutsOpen, workshopRequest, onWorkshopChange,
+  });
+  useEffect(() => { setHasWorkshopFlag(!!ws.workshop); }, [ws.workshop]);
+  useEffect(() => { setSceneLiveFlag(ws.sceneLive); }, [ws.sceneLive]);
+
+  const persist = useStoryPersistence({
+    historia, historiaName, owner, host, standaloneEngineRef: engine.standaloneEngineRef,
+    project: doc.project, projectRef: doc.projectRef, source: doc.source, sourceRef: doc.sourceRef,
+    sequenceId: doc.sequenceId, tab, flowView, hasWorkshop: !!ws.workshop, prepareWorkshops: ws.prepareWorkshops,
+    audioControls: pb.audioControls, editableDialogue: doc.editableDialogue,
+    getPlaybackInfo: () => ({ sequenceId: pb.playbackRef.current.stage.sequenceId, time: pb.playbackRef.current.time }),
+    sourceRepository: doc.sourceRepository, selectionTouched: doc.selectionTouched,
+    setProject: doc.setProject, setHistoriaSnapshot: doc.setHistoriaSnapshot, setLocalSources: doc.setLocalSources,
+    setSourceId: doc.setSourceId, setSequenceId: doc.setSequenceId, setSelectedCueId: doc.setSelectedCueId,
+    setHistory: doc.setHistory, setFuture: doc.setFuture, change: doc.change, changeRef: doc.changeRef,
+    setStatus, setConfirmation, setFileMenu, setSoundPicker, setTransferOpen, onOpenHistoria, onCloseHistoria,
+  });
+  dirtyProxy.current = persist.dirty;
+  setReleaseIdProxy.current = persist.setReleaseId;
+  useEffect(() => {
+    onDirtyChange?.(persist.dirty);
+  }, [onDirtyChange, persist.dirty]);
+  useEffect(() => {
+    if (!flushWorkshopRef) return;
+    const run = async (reason: string) => {
+      if (!ws.workshopRef.current) return true;
+      const ok = await ws.prepareWorkshops(reason);
+      if (ok) ws.handleWorkshopClose();
+      else ws.workshopClose.current?.();
+      return ok;
+    };
+    flushWorkshopRef.current = run;
+    return () => {
+      if (flushWorkshopRef.current === run) flushWorkshopRef.current = null;
+    };
+  }, [flushWorkshopRef, ws.workshopRef, ws.prepareWorkshops, ws.handleWorkshopClose]);
+
+  const cmds = useStudioCommands({
+    project: doc.project, projectRef: doc.projectRef, source: doc.source, scene: doc.scene, sequence: doc.sequence,
+    sequenceId: doc.sequenceId, actor: doc.actor, characters: chars.characters, lastSpeakerId: doc.lastSpeakerId,
+    playhead: pb.playhead, ready: engine.ready, focusWithLine, soundUrl, setSoundUrl, setSoundPicker,
+    setSelectedCueId: doc.setSelectedCueId, setConfirmation, setStatus, edit: doc.edit, editSequence: doc.editSequence,
+    apply: doc.apply, change: doc.change, syncAutoActing: doc.syncAutoActing, captureCamera: engine.captureCamera,
+    focusSpeaker: engine.focusSpeaker,
+  });
+  const copyCueToClipboard = useCallback(
+    (cue: Cue) => {
+      setCueClipboard(structuredClone(cue));
+      setStatus('Acción copiada al portapapeles. Usa Ctrl + V o clic derecho → Pegar.');
+    },
+    [],
+  );
+  const cutCueToClipboard = useCallback(
+    (cue: Cue) => {
+      setCueClipboard(structuredClone(cue));
+      doc.removeCue(cue.id);
+      setStatus('Acción cortada al portapapeles. Usa Ctrl + V o clic derecho → Pegar.');
+    },
+    [doc.removeCue],
+  );
+  const pasteFromClipboard = useCallback(() => {
+    if (!cueClipboard) return;
+    cmds.pasteTimelineCue(cueClipboard, { at: pb.playhead, snap: magnet });
+  }, [cueClipboard, cmds.pasteTimelineCue, pb.playhead, magnet]);
+
+  useStudioShortcuts({
+    keyHandler, activeRef, student: pb.student,
+    // Con un Taller a la vista (misma ventana), sus atajos son los del Taller, excepto Ctrl+S que coordina el guardado.
+    disabled: scriptOpen || !!confirmation || !!persist.editorial || soundPicker,
+    workshopOpen: !!ws.workshop,
+    explicitCue: doc.explicitCue, ready: engine.ready, picking: !!engine.picking, playbackState: pb.playback.state,
+    playhead: pb.playhead, duration: doc.duration, sequenceId: doc.sequence.id, list: doc.list, director: pb.director,
+    setPlayback: pb.setPlayback, save: persist.save, saveAs: persist.saveAs, closeToMenu: persist.closeToMenu,
+    undo: doc.undo, redo: doc.redo, copyCue: doc.copyCue, removeCue: doc.removeCue,
+    copyCueToClipboard, cutCueToClipboard, pasteFromClipboard, hasClipboard: !!cueClipboard,
+    sendCancelPlace: () => engine.send('CANCEL_PLACE'), cancelPick: engine.cancelPick,
+    setSelectedCueId: doc.setSelectedCueId, setShortcutsOpen,
+  });
+
+  const dialogueFocus = tab === 'moment' && doc.explicitCue?.kind === 'dialogue' ? doc.explicitCue.id : null;
+  const [lastDialogueFocus, setLastDialogueFocus] = useState<string | null>(null);
+  if (dialogueFocus !== lastDialogueFocus) { setLastDialogueFocus(dialogueFocus); if (dialogueFocus) setRailPanel('dialogue'); }
+
+  const directionChecks = useMemo(
+    () => checkDirection(doc.project, doc.source, { characters: chars.characters.map(c => c.id), scenarios: engine.scenarios.map(s => s.id), audio: pb.audioControls.assets.map(a => a.id) }),
+    [doc.project, doc.source, chars.characters, engine.scenarios, pb.audioControls.assets],
+  );
+  const entryLabel = (id: string) => engine.entries.find(e => e.id === id)?.label ?? id;
+  const currentItem = doc.list[pb.playback.index] ?? doc.item;
+  const activeWorkshopEditor = host && ws.workshop && !ws.workshop.sinPersonaje ? ws.workshop.editor ?? 'body' : null;
+  const activeWsInsets = activeWorkshopEditor ? normalizeWorkshopInsets(activeWorkshopEditor, layout.wsInsets[activeWorkshopEditor]) : null;
+  const zoneLabel = doc.scene.zoneId ? engine.zoneOptions.find(z => z.id === doc.scene.zoneId)?.label.split(' / ').at(-1) ?? 'Escenario' : 'Sin escenario';
+
+  useLayoutEffect(() => {
+    if (!onWorkspacePresentation) return;
+    onWorkspacePresentation({
+      leftWidth: layout.studioLayout.leftWidth,
+      rightWidth: layout.studioLayout.rightWidth,
+      bottomHeight: layout.effectiveDockHeight,
+      leftCollapsed: layout.studioLayout.leftCollapsed,
+      rightCollapsed: layout.studioLayout.rightCollapsed,
+      bottomCollapsed: layout.studioLayout.dockCollapsed,
+      focusMode: layout.focusMode,
+      studentMode: pb.student,
+      workshopActive: activeWorkshopEditor,
+      workshopInsets: activeWsInsets,
+    });
+  }, [
+    onWorkspacePresentation,
+    layout.studioLayout.leftWidth,
+    layout.studioLayout.rightWidth,
+    layout.studioLayout.leftCollapsed,
+    layout.studioLayout.rightCollapsed,
+    layout.studioLayout.dockCollapsed,
+    layout.effectiveDockHeight,
+    layout.focusMode,
+    pb.student,
+    activeWorkshopEditor,
+    activeWsInsets?.left,
+    activeWsInsets?.right,
+    activeWsInsets?.top,
+    activeWsInsets?.bottom,
+  ]);
+
+  const toolbarNode = (
+    <StudioToolbar
+      toolbar={toolbar} active={active} host={host} historiaId={historia.file.id} historiaName={historiaName}
+      zoneLabel={zoneLabel} student={pb.student} saving={persist.saving} dirty={persist.dirty} savedAt={persist.savedAt}
+      autosave={persist.autosave} backupCount={persist.backupCount} canUndo={!!doc.history.length} canRedo={!!doc.future.length}
+      unusedSentences={doc.coverage.unused} publishing={persist.publishing} fileMenu={fileMenu} setFileMenu={setFileMenu}
+      shortcutsOpen={shortcutsOpen} setShortcutsOpen={setShortcutsOpen}
+      onToggleStudent={() => { if (pb.student) { pb.setStudent(false); pb.pause(); } else { pb.setStudent(true); pb.setPlayback(pb.director.current.play()); } }}
+      onSetStudent={next => { pb.setStudent(next); pb.setPlayback(next ? pb.director.current.play() : pb.director.current.pause()); }}
+      onOpenWorkshop={ed => void ws.openWorkshop(ed)} onUndo={doc.undo} onRedo={doc.redo}
+      onOpenScript={() => setScriptOpen(true)} onSave={() => void persist.save()} onSaveAs={() => void persist.saveAs()}
+      onRevert={() => void persist.revert()} onOpenBackup={n => void persist.openBackup(n)}
+      onOpenTransfer={() => setTransferOpen(true)} onExportProject={persist.exportProject}
+      onCloseToMenu={() => void persist.closeToMenu()} onPublish={() => void persist.publish()}
+    />
+  );
+
+  const workshopNode = ws.shownWorkshop ? (
+    <>
+    <StudioWorkshop
+      key={ws.shownWorkshop.storyId ?? 'workshop'} hidden={!ws.workshop || !active} context={ws.shownWorkshop}
+      stage={host ? { origin: host.origin, frame: host.frame, bus: host.bus, send: engine.send, setOverlay: host.setOverlay, slot: pb.renderedZone ? engine.sharedStageSlot : undefined, syncLayout: host.syncLayout } : undefined}
+      onSceneLive={ws.setSceneLive} onLayout={layout.handleWorkshopLayout} onApply={ws.applyBehavior}
+      onApplyMounted={ws.applyMountedBehaviors} onAttachments={ws.applyAttachments} onLife={ws.applyLife} onReplaceBehaviors={ws.replaceBehaviors}
+      flushRef={ws.workshopFlush} closeRef={ws.workshopClose} onSelectActor={id => ws.openWorkshop('body', id)}
+      onClose={ws.handleWorkshopClose} onEditor={ws.handleWorkshopEditor} inShell={!!toolbar}
+      onSaveStory={asNew => (asNew ? persist.saveAs().then(() => true) : persist.save())}
+    />
+    {activeWorkshopEditor === 'body' && <WorkshopPathPanel selectedCue={doc.selectedCue}
+      pathPoint={engine.pathPoint} setPathPoint={engine.setPathPoint} scene={doc.scene} sequence={doc.sequence}
+      cueStart={engine.cueStart} connected={engine.connected} picking={!!engine.picking}
+      drawWalkPath={engine.drawWalkPath} editSequence={doc.editSequence} capture={engine.capture}
+      pickWalkDestination={engine.pickWalkDestination} />}
+    </>
+  ) : null;
+
+  const leftDockNode = (
+    <StudioLeftDock
+      railPanel={railPanel} setRailPanel={setRailPanel} leftCollapsed={layout.studioLayout.leftCollapsed}
+      onSetLeftCollapsed={collapsed => layout.updateStudioLayout({ leftCollapsed: collapsed })}
+      onLeftGripDown={layout.leftGripDown} onResetLeftWidth={() => layout.updateStudioLayout({ leftWidth: layout.STUDIO_LEFT_DEFAULT })}
+      project={doc.project} source={doc.source} sourceId={doc.sourceId} catalog={doc.catalog} scene={doc.scene}
+      sequenceId={doc.sequenceId} zoneOptions={engine.zoneOptions} issues={doc.issues} dragSequence={dragSequence}
+      setDragSequence={setDragSequence} chooseSource={doc.chooseSource} select={doc.select} reorderSequence={doc.reorderSequence}
+      addScene={doc.addScene} onOpenTransfer={() => setTransferOpen(true)} library={library} setLibrary={setLibrary}
+      characters={chars.characters} student={pb.student} libraryDropHot={chars.libraryDropHot} setLibraryDropHot={chars.setLibraryDropHot}
+      libraryFileInput={chars.libraryFileInput} folderPicker={chars.folderPicker} characterFolder={chars.characterFolder}
+      addCharacter={chars.addCharacter} browseLibraryCharacters={chars.browseLibraryCharacters}
+      importLibraryCharacters={chars.importLibraryCharacters} pickCharacterFolder={chars.pickCharacterFolder}
+      actor={doc.actor} supportsAction={chars.supportsAction} editSequence={doc.editSequence}
+      setSelectedCueId={doc.setSelectedCueId} setTab={setTab} setStatus={setStatus} addCue={cmds.addCue}
+      editableDialogue={doc.editableDialogue} editableSentence={doc.editableSentence} coverage={doc.coverage}
+      canonicalReady={doc.canonicalReady} importingAudio={persist.importingAudio} audioAssets={pb.audioControls.assets}
+      onEditSentence={(sentenceId, text) => persist.setEditorial({ sentenceId, text })} onListen={pb.listen}
+      onOpenScript={() => setScriptOpen(true)} onImportVoice={file => void persist.importAudio(file, 'voice')}
+      onBindVoiceAsset={asset => persist.bindAudioAsset(asset, 'voice')}
+    />
+  );
+
+  const viewportNode = (
+    <StudioViewport
+      host={host} inWorkspace={!!workspaceSlots} renderedZone={pb.renderedZone} student={pb.student} zoneOptions={engine.zoneOptions}
+      chooseScenario={engine.chooseScenario} registerStudioStageSlot={engine.registerStudioStageSlot} ownFrame={engine.ownFrame}
+      viewerAttempt={engine.viewerAttempt} viewerHref={engine.viewerHref} playback={pb.playback} safeZones={engine.safeZones}
+      ready={engine.ready} slowViewer={engine.slowViewer} retryViewer={engine.retryViewer} activeWorkshopEditor={activeWorkshopEditor}
+      studioLayout={layout.studioLayout} focusMode={layout.focusMode} setFocusMode={layout.setFocusMode}
+      updateStudioLayout={layout.updateStudioLayout} panelWidths={layout.panelWidths} setPanelWidths={layout.setPanelWidths}
+      resetLayout={layout.resetLayout} scene={doc.scene} sequence={doc.sequence} cameraView={engine.cameraView}
+      studentInset={engine.studentInset} setStudentInset={engine.setStudentInset} toggleCameraLock={engine.toggleCameraLock}
+      captureCamera={engine.captureCamera} edit={doc.edit} picking={engine.picking} cancelPick={engine.cancelPick}
+      cameraGizmo={engine.cameraGizmo} onCameraGizmoMode={engine.setCameraGizmoMode} onClearCameraGizmo={engine.clearCameraGizmo}
+      onPrevMoment={() => pb.setPlayback(pb.student ? pb.director.current.back() : pb.director.current.seek(Math.max(0, pb.playback.index - 1)))}
+      onPlay={() => { if (engine.ready) pb.setPlayback(pb.playback.state === 'playing' ? pb.director.current.pause() : pb.director.current.play()); }}
+      onPause={pb.pause} onReplay={() => pb.setPlayback(pb.director.current.play())}
+      currentItem={currentItem} source={doc.source} sentence={pb.sentence} owner={owner} gate={pb.playback.gate}
+      answer={pb.answer} setAnswer={pb.setAnswer} respond={pb.respond} touchedObject={pb.touchedObject}
+      objectOpen={pb.objectOpen} onListen={pb.listen}
+    />
+  );
+
+  const inspectorNode = (
+    <InspectorContainer
+      rightCollapsed={layout.studioLayout.rightCollapsed} onRightGripDown={layout.rightGripDown}
+      onResetRightWidth={() => layout.updateStudioLayout({ rightWidth: layout.STUDIO_RIGHT_DEFAULT })}
+      onCollapseRight={() => layout.updateStudioLayout({ rightCollapsed: true })} tab={tab} setTab={setTab}
+      student={pb.student} scene={doc.scene} connected={engine.connected} zoneOptions={engine.zoneOptions}
+      chooseScenario={engine.chooseScenario} openWorkshop={ws.openWorkshop} host={host} selectedCue={doc.selectedCue}
+      sceneContent={<ScenePanel project={doc.project} scene={doc.scene} student={pb.student} connected={engine.connected} picking={!!engine.picking} entryLabel={entryLabel} edit={doc.edit} apply={doc.apply} change={doc.change} markObject={engine.markObject} removeScene={doc.removeScene} setStatus={setStatus} />}
+      activeTabContent={
+        tab === 'moment' ? <MomentPanel project={doc.project} source={doc.source} scene={doc.scene} sequence={doc.sequence} sequenceIndex={doc.sequenceIndex} selectedCue={doc.selectedCue} issues={doc.issues} coverage={doc.coverage} characterClips={chars.characterClips} audioAssets={pb.audioControls.assets} connected={engine.connected} picking={!!engine.picking} focusWithLine={focusWithLine} setFocusWithLine={setFocusWithLine} pathPoint={engine.pathPoint} setPathPoint={engine.setPathPoint} supportsAction={chars.supportsAction} cueStart={engine.cueStart} cueRoute={engine.cueRoute} lightAt={doc.lightAt} setSelectedCueId={doc.setSelectedCueId} setLastSpeakerId={doc.setLastSpeakerId} edit={doc.edit} editSequence={doc.editSequence} editCue={doc.editCue} apply={doc.apply} change={doc.change} syncAutoActing={doc.syncAutoActing} moveCurrentSequence={doc.moveCurrentSequence} copySequence={doc.copySequence} removeSequence={doc.removeSequence} copyCue={doc.copyCue} removeCue={doc.removeCue} autoActing={cmds.autoActing} capture={engine.capture} pickWalkDestination={engine.pickWalkDestination} drawWalkPath={engine.drawWalkPath} setStatus={setStatus} />
+        : tab === 'actors' ? <ActorPanel scene={doc.scene} actor={doc.actor} characters={chars.characters} connected={engine.connected} ready={engine.ready} setActorId={doc.setActorId} replaceActorModel={cmds.replaceActorModel} edit={doc.edit} frameActor={engine.frameActor} openWorkshop={ws.openWorkshop} setMount={doc.setMount} removeActor={doc.removeActor} sendPlaceActor={(id, name) => { engine.send('PLACE', { actorId: id }); setStatus('Haz clic en el suelo para colocar a ' + name + ' · Esc cancela.'); }} setStatus={setStatus} />
+        : tab === 'camera' ? <CameraPanel project={doc.project} scene={doc.scene} sequence={doc.sequence} selectedCue={doc.selectedCue} playbackTime={pb.playback.time} ready={engine.ready} student={pb.student} cameraView={engine.cameraView} setCameraView={engine.setCameraView} pilotCamera={engine.pilotCamera} setPilotCamera={engine.setPilotCamera} safeZones={engine.safeZones} setSafeZones={engine.setSafeZones} cameraAuditing={engine.cameraAuditing} cameraAuditNote={engine.cameraAuditNote} setSelectedCueId={doc.setSelectedCueId} addCameraKey={engine.addCameraKey} edit={doc.edit} editCue={doc.editCue} change={doc.change} setStatus={setStatus} captureCamera={engine.captureCamera} startPick={engine.startPick} sendView={shot => engine.send('VIEW', { position: shot.position, target: shot.target, fov: shot.fov })} auditCameras={engine.auditCameras} autoDirect={cmds.autoDirect} />
+        : tab === 'interaction' ? <InteractionPanel project={doc.project} source={doc.source} scene={doc.scene} sequence={doc.sequence} list={doc.list} entries={engine.entries} entryLabel={entryLabel} editSequence={doc.editSequence} apply={doc.apply} change={doc.change} />
+        : tab === 'life' ? <LifePanel scene={doc.scene} characters={chars.characters} connected={engine.connected} ready={engine.ready} recordingLife={engine.recordingLife} edit={doc.edit} editLife={doc.editLife} editLifeLine={doc.editLifeLine} addLifePoint={engine.addLifePoint} recordLife={engine.recordLife} />
+        : null
+      }
+    />
+  );
+
+  const bottomDockNode = (
+    <StudioDock
+      dockTab={dockTab} setDockTab={setDockTab} flowView={flowView} setFlowView={setFlowView} showTime={layout.showTime}
+      setShowTime={layout.setShowTime} magnet={magnet} setMagnet={setMagnet} student={pb.student} project={doc.project}
+      source={doc.source} scene={doc.scene} sequence={doc.sequence} duration={doc.duration} playbackTime={pb.playback.time}
+      playingSequenceId={pb.playback.stage.sequenceId} selectedCueId={doc.selectedCueId} explicitCueId={doc.explicitCue?.id ?? null}
+      issues={doc.issues} scenarios={engine.scenarios} onDockGripDown={layout.dockGripDown} onDockGripToggle={layout.dockGripToggle}
+      onSelectSequence={doc.select} onReorderSequence={doc.reorderSequence} onAddScene={doc.addScene} onAddMoment={doc.addMoment}
+      onSeek={time => pb.setPlayback(pb.director.current.seek(doc.list.findIndex(x => x.sequence.id === doc.sequenceId), time))}
+      onEditCues={cmds.editTimelineCues} onSelectCue={id => { doc.setSelectedCueId(id); setTab('moment'); }}
+      onSelectSceneFromBoard={id => { doc.select(doc.project.scenes.find(s => s.id === id)!.sequences[0].id); setTab('scene'); }}
+      onSelectFlowNode={(id, g) => { doc.select(id); if (g) setTab('interaction'); }}
+      onSelectFlowCue={id => { doc.setSelectedCueId(id); setTab('moment'); layout.setShowTime(true); }}
+      onChangeProject={doc.change}
+      timelineActions={{
+        student: pb.student,
+        clipboard: cueClipboard,
+        canUndo: !!doc.history.length,
+        canRedo: !!doc.future.length,
+        onCopyCue: copyCueToClipboard,
+        onCutCue: cutCueToClipboard,
+        onPasteCue: opts => { if (cueClipboard) cmds.pasteTimelineCue(cueClipboard, { ...opts, snap: magnet }); },
+        onDuplicateCue: doc.copyCue,
+        onSplitCue: cmds.splitTimelineCue,
+        onTrimCue: cmds.trimTimelineCue,
+        onLoopCue: cmds.loopTimelineCue,
+        onResizeCue: cmds.resizeTimelineCue,
+        onMoveCueTo: (id, at) => cmds.moveTimelineCueTo(id, at, magnet),
+        onChainCueToPrevious: cmds.chainTimelineCueToPrevious,
+        onDeleteCue: doc.removeCue,
+        onRippleDeleteCue: cmds.rippleDeleteTimelineCue,
+        onClearTrack: cmds.clearTimelineTrack,
+        onAddCueOnTrack: cmds.addCueOnTrack,
+        onToggleMagnet: () => setMagnet(m => !m),
+        onUndo: doc.undo,
+        onRedo: doc.redo,
+        onOpenWorkshop: (editor, targetActorId) => void ws.openWorkshop(editor, targetActorId),
+      }}
+    />
+  );
+
+  const footerContent = (
+    <>
+      <span><span className={styles.liveDot} />{pb.student ? 'Modo: Reproducir historia' : 'Modo: Editar historia'}</span>
+      <span role="status">{pb.audioControls.error ?? status}</span>
+      <span>
+        {persist.releaseId && <a href={'?modo=reproducir&publicacion=' + encodeURIComponent(persist.releaseId)} target="_blank" rel="noopener">Abrir publicación · </a>}
+        {persist.dirty ? 'Cambios sin guardar' : `Revisión ${doc.project.revision}`}
+        {persist.releaseId ? ' · publicada localmente' : ''}
+      </span>
+    </>
+  );
+
+  const modalsNode = (
+    <StudioModals
+      project={doc.project} source={doc.source} sequence={doc.sequence} soundPicker={soundPicker} soundUrl={soundUrl}
+      setSoundUrl={setSoundUrl} importingAudio={persist.importingAudio} audioAssets={pb.audioControls.assets}
+      onImportSound={file => void persist.importAudio(file, 'sound')} onBindSoundAsset={asset => persist.bindAudioAsset(asset, 'sound')}
+      onCloseSoundPicker={() => setSoundPicker(false)} onSubmitSoundUrl={cmds.submitSoundUrl} confirmation={confirmation}
+      onCancelConfirmation={() => setConfirmation(null)} onConfirmConfirmation={() => { const run = confirmation!.run; setConfirmation(null); run(); }}
+      scriptOpen={scriptOpen} onCloseScript={() => setScriptOpen(false)}
+      onGoToCue={(seqId, cueId) => { doc.select(seqId); doc.setSelectedCueId(cueId); setScriptOpen(false); }}
+      onPlaceSentence={sentenceId => doc.placeSentence(sentenceId)} onCreateMomentFromSentence={doc.sentenceAsMoment}
+      onStageUnused={cmds.stageUnused} onLineSpeaker={doc.setLineSpeaker} editorial={persist.editorial}
+      editingEditorial={persist.editing} onChangeEditorialText={text => persist.setEditorial(ed => ed ? { ...ed, text } : ed)}
+      onSaveEditorial={() => void persist.saveEditorial()} onCancelEditorial={() => persist.setEditorial(null)}
+      transferOpen={transferOpen} directionChecks={directionChecks} transferring={persist.transferring}
+      onGoToSequenceFromTransfer={seqId => { doc.select(seqId); setTransferOpen(false); }}
+      onExportPackage={() => void persist.exportPackage()} onExportProject={persist.exportProject}
+      onImportPackage={file => void persist.importPackage(file)} onCloseTransfer={() => setTransferOpen(false)}
+    />
+  );
+
+  if (inWorkspaceHost) {
+    if (!workspaceSlots) return null;
+    return (
+      <>
+        {toolbarNode}
+        {createPortal(leftDockNode, workspaceSlots.left)}
+        {createPortal(viewportNode, workspaceSlots.center)}
+        {createPortal(inspectorNode, workspaceSlots.right)}
+        {createPortal(bottomDockNode, workspaceSlots.bottom)}
+        {createPortal(footerContent, workspaceSlots.status)}
+        {createPortal(modalsNode, workspaceSlots.overlays)}
+        {createPortal(workshopNode, workspaceSlots.workshops)}
+      </>
+    );
+  }
+
+  return (
+    <div
+      className={`${styles.studio} ${toolbar ? styles.inShell : ''} ${pb.student ? styles.studentMode : ''} ${layout.focusMode ? styles.focusMode : ''} ${layout.studioLayout.leftCollapsed ? styles.leftCollapsed : ''} ${layout.studioLayout.rightCollapsed ? styles.rightCollapsed : ''} ${layout.studioLayout.dockCollapsed ? styles.dockCollapsed : ''}`}
+      data-workshop-active={activeWorkshopEditor ?? undefined}
+      style={{
+        '--timeline-size': layout.showTime ? '156px' : '0px',
+        '--dock-size': layout.effectiveDockHeight + 'px',
+        '--library-width': (layout.studioLayout.leftCollapsed ? 0 : layout.studioLayout.leftWidth) + 'px',
+        '--inspector-width': (layout.studioLayout.rightCollapsed ? 0 : layout.studioLayout.rightWidth) + 'px',
+        ...(activeWsInsets ? { '--ws-left': activeWsInsets.left + 'px', '--ws-right': activeWsInsets.right + 'px', '--ws-top': activeWsInsets.top + 'px', '--ws-bottom': activeWsInsets.bottom + 'px' } : {}),
+      } as CSSProperties}
+    >
+      {toolbarNode}
+      {workshopNode}
+      {leftDockNode}
+      {viewportNode}
+      {inspectorNode}
+      {bottomDockNode}
+      <footer className={styles.footer} data-studio-role="footer">
+        {footerContent}
+      </footer>
+      {modalsNode}
+    </div>
+  );
+}

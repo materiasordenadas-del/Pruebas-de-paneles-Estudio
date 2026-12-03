@@ -1,0 +1,72 @@
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.check input {
+  accent-color: #111110;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 4px 0 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--sunk);
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.chip button {
+  width: 22px;
+  min-height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--text3);
+}
+
+.chip button:hover {
+  background: var(--sel);
+  color: var(--text);
+}
+
+.wideButton {
+  width: 100%;
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+.danger {
+  color: var(--err);
+  border-color: #efc9c4;
+  background: #fff;
+}
+
+.danger:hover {
+  background: #fdf1ef;
+  border-color: #e3a59d;
+}
+
+.hint {
+  color: var(--text3);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 0;
+  margin: 9px 0 15px;
+}

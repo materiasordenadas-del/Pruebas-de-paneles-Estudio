@@ -1,0 +1,18 @@
+.wideButton {
+  width: 100%;
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.check input {
+  accent-color: #111110;
+}

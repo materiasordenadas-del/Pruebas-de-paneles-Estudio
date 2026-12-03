@@ -1,34 +1,38 @@
-# Estudio SpanStories · banco de trabajo (para personas e IA)
+# Banco de trabajo del Estudio (SpanStories)
 
-Réplica **funcional** del Estudio real (`?modo=estudio`, espacio «Historia») que corre en un solo `index.html`, sin Next ni servidor de la app,
-con una **escena de prueba** (colinas, árboles y figuras de caja: Don Quijote + Rocinante, cámaras con nombre, luz, sonido y galope).
-Sirve para que varias IA modifiquen paneles y comportamiento aquí y luego **se lleven los cambios archivo por archivo al repo real**.
+Este repo es un **espejo 1:1** del código real del Estudio, corriendo sobre la escena de prueba (Don Quijote · Colina Esmeralda).
+Sirve para que personas e IAs prueben cambios del Estudio y luego los lleven al repo real **sin incompatibilidades**.
 
-## Qué es real y qué es simulado
-| Parte | Origen |
-| --- | --- |
-| Barra, panel izquierdo, Propiedades, dock, modales, hooks de documento/reproducción/comandos/atajos (`StoryStudio.tsx` y todo `components/world-lexicon/studio/**`, `features/story-studio/**`) | **Código real del repo** (`../..` = raíz del proyecto), compilado tal cual |
-| `fuente/components/world-lexicon/studio/secuencia-pro/**`, `fuente/features/story-studio/secuencia-pro.ts` | Código **nuevo** que aún no está en el repo (Secuencia Pro). Es lo que se mejora y se lleva al Estudio |
-| `fuente/artefacto/simulados/useStudioEngineBridge.ts` | SUSTITUYE al puente con el motor: responde a PICK/CAPTURE/FOCUS con la escena de prueba (`fuente/artefacto/visor3d.ts`) |
-| `fuente/artefacto/simulados/useStoryPersistence.ts` | SUSTITUYE al guardado en disco: localStorage + «Exportar proyecto» (baja un `historia.json` real) |
-| `fuente/artefacto/simulados/useStudioWorkshops.ts`, `StudioWorkshop.tsx` | Vacíos: los Talleres no van aquí |
-| `fuente/artefacto/simulados/StudioTimelineSwitch.tsx` | Conmutador Secuencia ↔ Secuencia Pro (botón arriba a la derecha de la línea de tiempo) |
-| `index.html` + `estudio-css/*.css` | HTML literal y CSS real copiados del DOM vivo de `localhost:3000` (cabecera, huecos del `WorkspaceManager`) |
-| `fuente/artefacto/main.tsx` | Arnés: monta `StoryStudio` real en los huecos y hace lo que hace `WorkspaceManager` (anchos, motor siguiendo el visor) |
+## Regla de oro: los archivos reales no se tocan aquí de forma distinta a como se tocarán en el real
+Cada archivo fuera de `banco/` tiene **la misma ruta y los mismos bytes** que en el repo real (`ESPEJO.json` guarda su sha256).
+Para llevar un cambio al real basta copiar ese archivo a la misma ruta.
 
-**Regla de oro:** no edites los simulados para «arreglar» algo del Estudio. Si algo del Estudio real falla aquí, corrígelo en el archivo REAL
-(`components/world-lexicon/studio/...`, `features/story-studio/...`) y se compila con el cambio. Los simulados solo imitan al motor y al disco.
+| Qué | Dónde | Estado |
+|---|---|---|
+| Código real del Estudio (163 archivos: `components/`, `features/`, `lib/`, `shared/`, `SpanStories-Ciudades/…`) | mismas rutas que el real | idéntico al real (`ESPEJO.json → archivos_reales`) |
+| **Secuencia Pro** (carriles de sonido y luz) | `components/world-lexicon/studio/secuencia-pro/*`, `features/story-studio/secuencia-pro.ts` | **nuevo**: aún no existe en el real (`ESPEJO.json → archivos_nuevos`) |
+| Simulacros (motor 3D, guardado, talleres) y escena de prueba | `banco/artefacto/` | solo del banco: **no se lleva al real** |
+| Compilado | `app.js`, `app.css`, `index.html`, `estudio-css/`, `audio/`, `media/` (raíz) | solo del banco |
 
-## Cómo trabajar
-1. `node build.mjs` (desde esta carpeta; usa esbuild del Taller: `Estudio/Talleres/taller-animacion/node_modules`) → regenera `app.js` y `app.css`.
-2. Sirve la carpeta (`python -m http.server 8903`) y abre `index.html` a **1440×900**.
-3. Cambios de UI/comportamiento: edita los `.tsx`/`.ts` reales; cambios nuevos que no existen en el repo van en `fuente/` con la **misma ruta** que tendrán en el repo.
-4. Pruebas: la historia se guarda en localStorage (`estudio-banco.artefacto.v1`). Menú Archivo → Restablecer vuelve a la semilla (`fuente/artefacto/proyecto.json`).
-5. Para llevar el trabajo al repo: copia cada archivo de `fuente/components/**` y `fuente/features/**` a la misma ruta bajo la raíz del proyecto
-   (los archivos del repo ya compilados desde `../..` no se copian: ya están allí). Antes de tocar el Estudio real lee `docs/architecture/CONSERVACION-TRABAJO.md`
-   y al terminar ejecuta `npm run verify:conservacion -- --tipos`.
+Los 5 módulos reales que dependen del motor 3D o del disco (`useStudioEngineBridge`, `useStoryPersistence`, `useStudioWorkshops`, `StudioWorkshop`, y el conmutador de `StudioTimeline`) **no se espejan**: `banco/build.mjs` los sustituye por `banco/artefacto/simulados/*`.
 
-## Límites conocidos (no son bugs)
-- La escena 3D es de prueba (no es Colina Esmeralda real): sin hierba, sin colisiones, sin mapa léxico, sin Talleres, sin guardado en disco.
-- Clic en el suelo (colocar personaje, caminos, destino) y «Capturar plano» funcionan contra esta escena.
-- Si el Estudio real cambia su cabecera o los huecos del workspace, hay que volver a copiar `index.html`/`estudio-css` del DOM vivo.
+## Usar
+```
+npm install
+npm run build      # compila banco/artefacto/main.tsx → app.js + app.css
+npm run serve      # http://localhost:8903/  (abrir a 1440×900)
+```
+
+## Antes de integrar al real (evita incompatibilidades)
+```
+node banco/verificar-espejo.mjs "<ruta al repo real>"
+```
+Dice, archivo por archivo: `CAMBIADO EN EL REAL` (el real avanzó desde el espejo: re-espejar antes de seguir), `MODIFICADO EN EL BANCO` (alguien editó un archivo real aquí: llévalo como cambio explícito) y cuáles archivos `nuevo (a integrar)` siguen sin existir en el real.
+
+- Si modificas un archivo real aquí, hazlo **mínimo y localizado**; lista en tu mensaje qué rutas tocaste.
+- No añadas dependencias ni cambies rutas. Los archivos propios del banco viven solo en `banco/` y la raíz compilada.
+- En el real, antes de tocar el Estudio lee `docs/architecture/CONSERVACION-TRABAJO.md` y al terminar ejecuta `npm run verify:conservacion -- --tipos`.
+
+## Limitaciones conocidas (lo que NO es el motor real)
+Vista 3D de prueba con `OrbitControls` simple; «Capturar plano», selección de suelo y trazado de caminos leen esa vista; revisión de paredes, «Ver desde aquí», grabación de vida, talleres y guardado en disco no existen (mensaje «solo en el Estudio real»). Una sola zona: `colina-esmeralda`.
+Origen del espejo: working tree de `D:\Español\Generador,visor, estudio` sobre el commit base indicado en `ESPEJO.json`.

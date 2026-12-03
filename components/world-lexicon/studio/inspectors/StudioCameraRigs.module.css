@@ -1,0 +1,92 @@
+.hint {
+  color: var(--text3);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 0;
+  margin: 9px 0 15px;
+}
+
+.inlineButtons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.inlineButtons button {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 12px;
+}
+
+.inlineButtons button[aria-pressed='true'] {
+  background: #111110;
+  border-color: #111110;
+  color: #fff;
+}
+
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text);
+}
+
+.check input {
+  accent-color: #111110;
+}
+
+.wideButton {
+  width: 100%;
+  font-size: 13px;
+  margin-top: 10px;
+}
+
+.optionEditor {
+  padding: 8px;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--side);
+  display: grid;
+  gap: 6px;
+}
+
+.optionEditor label {
+  margin: 0;
+}
+
+.coordinates {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+}
+
+.danger {
+  color: var(--err);
+  border-color: #efc9c4;
+  background: #fff;
+}
+
+.danger:hover {
+  background: #fdf1ef;
+  border-color: #e3a59d;
+}
+
+.issueNote {
+  margin: 6px 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: #fdf3dc;
+  border: 1px solid #f3d89b;
+  color: #7a4a06;
+  font-size: 12px;
+}
+
+.twoColumns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}

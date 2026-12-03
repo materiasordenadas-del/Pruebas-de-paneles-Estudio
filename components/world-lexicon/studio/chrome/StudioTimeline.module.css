@@ -1,0 +1,197 @@
+.timelineBody {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.trackLabels {
+  display: flex;
+  flex-direction: column;
+  width: 184px;
+  flex-shrink: 0;
+  background: var(--side);
+  border-right: 1px solid var(--line);
+}
+
+.trackLabels span {
+  display: flex;
+  align-items: center;
+  height: 30px;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 0 10px 0 18px;
+}
+
+.trackLabels > span:first-child {
+  height: 32px;
+  color: var(--text3);
+  font-size: 12px;
+  gap: 3px;
+  padding: 0 7px;
+}
+
+.trackLabels > span:first-child button {
+  min-width: 24px;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text2);
+  font-size: 14px;
+}
+
+.trackLabels > span:first-child button:hover {
+  background: var(--hover);
+}
+
+.trackLabels > span:first-child button:first-of-type {
+  margin-left: auto;
+}
+
+.trackRows {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.trackLabels .gallopTrackLabel {
+  background: #efecf9;
+  color: #4b2b99;
+}
+
+.gallopWaveform {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 1px solid #ad9cdc;
+  border-radius: 5px;
+  background: #efecf9;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.gallopWaveform svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.gallopPeaks { fill: #9679cf; }
+.gallopBaseline { stroke: #ab96ce; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.gallopEnvelope { fill: none; stroke: #472095; stroke-width: 2; vector-effect: non-scaling-stroke; }
+
+.gallopPoint {
+  position: absolute;
+  display: block;
+  width: 11px;
+  height: 11px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid #472095;
+  border-radius: 50%;
+  background: #fff;
+  cursor: grab;
+}
+
+.gallopPoint:focus-visible {
+  outline: 2px solid #111110;
+  outline-offset: 2px;
+}
+
+.menuButton {
+  border-radius: 5px;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.timelineClip {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  width: 100%;
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: #e3ecfb;
+  border: 1px solid #a9c3ef;
+  color: #1c3f86;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.timelineClip[data-kind='actor'] {
+  background: #e2f4e8;
+  border-color: #a3d6b4;
+  color: #17603a;
+}
+
+.timelineClip[data-kind='dialogue'] {
+  background: #fbe7ef;
+  border-color: #eeb1c7;
+  color: #8c1d48;
+}
+
+.timelineClip[data-kind='sound'] {
+  background: #eeeafb;
+  border-color: #c5b9ee;
+  color: #4b2b99;
+}
+
+.timelineClip[data-kind='light'] {
+  background: #9a6a1f;
+  border-color: #d4a24c;
+  color: white;
+}
+
+.timelineClip[data-selected='true'] {
+  outline: 0;
+  box-shadow: 0 0 0 2px #111110;
+}
+
+.timelineBody :global(.timeline-editor) {
+  background-color: #fff;
+  font-family: inherit;
+}
+
+.timelineBody :global(.timeline-editor-edit-row) {
+  background-image: linear-gradient(#fff, #fff), linear-gradient(90deg, #e7e7e3 1px, transparent 0);
+  border-bottom: 1px solid var(--line);
+}
+
+.timelineBody :global(.timeline-editor-time-area) {
+  background: #fff;
+  border-bottom: 1px solid var(--line);
+}
+
+.timelineBody :global(.timeline-editor-time-unit) {
+  border-right-color: var(--line2);
+}
+
+.timelineBody :global(.timeline-editor-time-unit-scale) {
+  color: var(--text3);
+}
+
+.timelineBody :global(.timeline-editor-action) {
+  background-color: transparent;
+}
+
+.timelineBody :global(.timeline-editor-cursor-top) {
+  filter: brightness(0);
+}
+
+.timelineBody :global(.timeline-editor-cursor) {
+  border-left-color: #111110;
+  border-right-color: #111110;
+}

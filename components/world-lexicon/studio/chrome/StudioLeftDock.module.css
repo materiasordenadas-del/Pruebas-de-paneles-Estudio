@@ -1,0 +1,676 @@
+/* Barra lateral de grandes opciones */
+.rail {
+  grid-area: rail;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 0;
+  min-height: 0;
+  overflow: auto;
+  background: var(--side);
+  border-right: 1px solid var(--line);
+}
+
+.rail button {
+  flex-direction: column;
+  gap: 3px;
+  width: 46px;
+  min-height: 48px;
+  padding: 5px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text2);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.15;
+  text-align: center;
+  white-space: normal;
+}
+
+.rail svg {
+  width: 17px;
+  height: 17px;
+}
+
+.rail button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.rail button[aria-pressed='true'] {
+  background: var(--sel);
+  color: var(--text);
+}
+
+/* Panel desplegado (izquierda) */
+.leftDock {
+  grid-area: left;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  min-height: 0;
+  background: var(--side);
+  border-right: 1px solid var(--line);
+  position: relative;
+  overflow: hidden;
+}
+
+.leftDock > .panel {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.leftGrip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: -3px;
+  width: 7px;
+  z-index: 4;
+  cursor: col-resize;
+  touch-action: none;
+  transition: background 0.12s;
+}
+
+.leftGrip:hover,
+.leftGrip[data-dragging='true'] {
+  background: rgba(17, 17, 16, 0.22);
+}
+
+.panel {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.panelHeading {
+  height: 38px;
+  padding: 0 8px 0 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 0;
+  flex-shrink: 0;
+}
+
+.panelHeading h2 {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.05px;
+  color: var(--text);
+}
+
+.panelHeading > button {
+  min-height: 28px;
+  width: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text3);
+  border-radius: 7px;
+}
+
+.panelHeading > button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.panelHeadActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.panelHeadActions button {
+  min-height: 26px;
+  width: 26px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text3);
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.panelHeadActions button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Historia */
+.storyPanel,
+.libraryPanel {
+  min-height: 0;
+}
+
+.storySelect {
+  padding: 0 16px 14px;
+  border-bottom: 0;
+}
+
+.storySelect label {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text2);
+}
+
+.storySelect select {
+  display: block;
+  width: 100%;
+  height: 36px;
+  margin: 6px 0 0;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.badge {
+  display: inline-flex;
+  margin-top: 8px;
+  padding: 3px 9px;
+  border: 0;
+  border-radius: 999px;
+  background: #fdf3dc;
+  color: #7a4a06;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.sceneTree {
+  overflow: auto;
+  flex: 1;
+  padding: 0 12px 12px;
+}
+
+.sceneTree::before {
+  content: "Escenas";
+  display: block;
+  margin: 6px 4px 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text3);
+}
+
+.sceneGroup {
+  border: 1px solid transparent;
+  border-radius: 10px;
+  margin-bottom: 6px;
+}
+
+.sceneGroup[data-active='true'] {
+  background: #fff;
+  border-color: var(--line);
+}
+
+.sceneButton {
+  width: 100%;
+  border: 0;
+  border-radius: 10px;
+  justify-content: flex-start;
+  background: transparent;
+  gap: 10px;
+  text-align: left;
+  min-height: 48px;
+  padding: 6px 8px;
+  color: var(--text);
+}
+
+.sceneButton:hover {
+  background: var(--hover);
+}
+
+.sceneGroup[data-active='true'] .sceneButton:hover {
+  background: none;
+}
+
+.sceneButton > span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+
+.sceneButton strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.sceneButton small {
+  display: block;
+  font-size: 12px;
+  color: var(--text3);
+  margin-top: 2px;
+}
+
+.sceneNumber {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--sunk);
+  color: var(--text2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sceneGroup[data-active='true'] .sceneNumber {
+  background: #111110;
+  color: #fff;
+}
+
+.sequenceTree {
+  margin: 0;
+  padding: 0 6px 6px 22px;
+  border-left: 0;
+}
+
+.sequenceButton {
+  display: inline-flex;
+  width: 100%;
+  background: none;
+  border: 0;
+  text-align: left;
+  justify-content: flex-start;
+  min-height: 40px;
+  padding: 4px 10px;
+  gap: 8px;
+  border-radius: 8px;
+  color: var(--text2);
+}
+
+.sequenceButton:hover {
+  background: var(--hover);
+}
+
+.sequenceButton[aria-pressed='true'] {
+  background: var(--sel);
+  box-shadow: none;
+  color: var(--text);
+}
+
+.sequenceButton > span:nth-child(2) {
+  flex: 1;
+  overflow: hidden;
+}
+
+.sequenceButton strong {
+  font-size: 12px;
+  font-weight: 500;
+  display: block;
+  color: var(--text3);
+}
+
+.sequenceButton small {
+  font-size: 13px;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-top: 2px;
+  color: inherit;
+}
+
+.sequenceButton[aria-pressed='true'] small {
+  font-weight: 500;
+}
+
+.sequenceButton[data-over='target'] {
+  outline: 1px dashed var(--line2);
+  outline-offset: -2px;
+}
+
+.sequenceDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--line2);
+}
+
+.sequenceDot[data-issue='warning'] {
+  width: 7px;
+  height: 7px;
+  background: #d97706;
+  box-shadow: 0 0 0 3px #fde7c2;
+}
+
+.sequenceDot[data-issue='error'] {
+  width: 7px;
+  height: 7px;
+  background: var(--err);
+  box-shadow: 0 0 0 3px #fbd5d0;
+}
+
+.panelBottom {
+  padding: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.panelBottom button {
+  width: 100%;
+  font-size: 13px;
+}
+
+.panelBottom svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Recursos */
+.tabs {
+  display: flex;
+  gap: 18px;
+  height: 40px;
+  margin: 0 16px;
+  padding: 0;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tabs button {
+  flex: none;
+  height: 100%;
+  min-height: 0;
+  padding: 0 1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text3);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tabs button:hover {
+  background: none;
+  color: var(--text);
+}
+
+.tabs button[aria-pressed='true'] {
+  background: none;
+  border-color: transparent;
+  border-bottom-color: #111110;
+  color: var(--text);
+}
+
+.resourceGrid {
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: max-content;
+  gap: 10px;
+  overflow: auto;
+  align-content: start;
+  flex: 1;
+}
+
+.resourceGrid > button {
+  min-height: 34px;
+}
+
+.resourceGrid > .resourceCard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  min-width: 0;
+  align-self: start;
+  align-items: stretch;
+  text-align: left;
+  overflow: hidden;
+}
+
+.resourceGrid > .resourceCard:hover {
+  border-color: var(--line2);
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+}
+
+.resourceCard strong {
+  padding: 0 4px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.resourceCard small {
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--text3);
+  max-width: 100%;
+  text-align: left;
+}
+
+.characterPortrait {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: var(--sunk);
+}
+
+.characterPortrait svg {
+  width: 40px;
+  height: 40px;
+  color: #9a9a93;
+  stroke-width: 1.2;
+}
+
+.cityThumb {
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: url('/story-studio/review/barcelona-calle.png') center / cover;
+}
+
+.resourceGrid > .addCard {
+  border-style: dashed;
+  border-color: var(--line2);
+  background: transparent;
+  cursor: pointer;
+}
+
+.resourceGrid > .addCard:hover,
+.resourceGrid > .addCard:focus-visible {
+  background: var(--sunk);
+  border-color: var(--text3);
+}
+
+.resourceGrid > .addCard.addCardHot {
+  border-style: solid;
+  border-color: #367fb1;
+  background: rgba(54, 127, 177, 0.08);
+}
+
+.addCard .characterPortrait {
+  background: transparent;
+  border: 1px dashed var(--line2);
+}
+
+.addPlus {
+  font-size: 40px;
+  line-height: 1;
+  font-weight: 200;
+  color: var(--text3);
+}
+
+.addCardHot .addPlus {
+  color: #367fb1;
+}
+
+.hint {
+  color: var(--text3);
+  font-size: 12px;
+  line-height: 1.5;
+  padding: 0 16px 12px;
+}
+
+.linkButton {
+  padding: 0;
+  border: 0;
+  min-height: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Acciones */
+.actionsPanel .actionButtons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 0 16px 16px;
+}
+
+.actionButtons button {
+  justify-content: flex-start;
+  min-height: 40px;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.actionButtons svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Diálogo */
+.dialoguePanel {
+  flex-shrink: 0;
+  padding-bottom: 10px;
+  overflow: auto;
+}
+
+.dialogueCard {
+  display: flex;
+  gap: 12px;
+  background: #fff;
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 0 16px;
+  padding: 12px;
+  min-height: 73px;
+}
+
+.dialogueCard small {
+  font-size: 12px;
+  color: var(--text3);
+}
+
+.dialogueCard p {
+  font-size: 13px;
+  margin-top: 3px;
+}
+
+.speakerAvatar {
+  display: grid;
+  place-items: center;
+  align-self: flex-start;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  background: var(--sunk);
+  border-radius: 8px;
+  color: #9a9a93;
+}
+
+.speakerAvatar svg {
+  width: 20px;
+  height: 20px;
+}
+
+.sourceNote {
+  display: block;
+  margin: 10px 16px 0;
+  font-size: 12px;
+}
+
+.dialogueActions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 16px 0;
+}
+
+.dialogueActions button {
+  min-height: 34px;
+  font-size: 13px;
+}
+
+.fileControl {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 0 12px;
+  border: 1px solid var(--line2);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.fileControl:hover {
+  background: var(--hover);
+}
+
+.fileControl input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.audioAssets {
+  padding: 12px 16px;
+  color: var(--text2);
+  font-size: 12px;
+}
+
+.audioAssets button {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 1350px) {
+  .rail button {
+    width: 44px;
+  }
+}
+
+@media (max-width: 900px) {
+  .leftGrip {
+    display: none;
+  }
+}

@@ -1,0 +1,511 @@
+/* Cabecera propia (fuera de la barra común) */
+.header {
+  grid-area: header;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+  padding: 0 14px 0 18px;
+  background: #fff;
+  white-space: nowrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-decoration: none;
+  color: var(--text);
+  font-size: 14px;
+}
+
+.brand strong {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+
+.brand > span:last-child {
+  display: none;
+}
+
+.brandIcon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 33px;
+  background: #111110;
+  clip-path: polygon(50% 0, 97% 24%, 97% 77%, 50% 100%, 3% 77%, 3% 24%);
+  color: white;
+}
+
+.brandIcon svg {
+  width: 24px;
+  height: 24px;
+}
+
+.header nav {
+  display: flex;
+  align-self: center;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 10px;
+  background: var(--sunk);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.header nav button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 30px;
+  min-height: 30px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text2);
+  font-size: 13px;
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.header nav button[aria-pressed='true'] {
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+
+/* Acciones comunes (header standalone o portaleadas a CreationShell) */
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.headerActions button {
+  height: 35px;
+}
+
+.header .headerActions > button:nth-child(2),
+.header .headerActions > button:nth-child(3) {
+  border: 0;
+  background: none;
+  min-width: 26px;
+  padding: 3px;
+}
+
+.location {
+  display: inline-flex;
+  align-items: center;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 8px;
+  background: none;
+  color: var(--text2);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.primary {
+  background: #111110;
+  border-color: #111110;
+  color: #fff;
+}
+
+.primary:hover {
+  background: #2b2b29;
+  border-color: #2b2b29;
+}
+
+.countBadge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #fde7c2;
+  color: #7a3d06;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dirtyDot {
+  width: 7px;
+  height: 7px;
+  margin-left: 2px;
+  border-radius: 50%;
+  background: #d97706;
+  display: inline-block;
+}
+
+.historiaName {
+  display: grid;
+  max-width: 220px;
+  padding: 0 6px;
+  line-height: 1.15;
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.historiaName small {
+  color: var(--text3);
+  font-weight: 400;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Menú Archivo */
+.fileWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.fileButton {
+  font-weight: 600;
+}
+
+.fileShade {
+  position: fixed;
+  inset: 0;
+  z-index: 119;
+}
+
+.fileMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 120;
+  min-width: 250px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.14);
+  display: grid;
+}
+
+.fileMenu button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 400;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fileMenu button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.fileMenu button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fileMenu kbd {
+  color: var(--text3);
+  font: 11px/1 inherit;
+}
+
+.fileMenu hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 4px 2px;
+}
+
+.fileLabel {
+  padding: 4px 10px 2px;
+  color: var(--text3);
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* Atajos */
+.shortcutsWrap {
+  position: relative;
+  display: inline-flex;
+}
+
+.shortcuts {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 60;
+  width: 300px;
+  padding: 14px;
+  border-radius: 12px;
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+  white-space: normal;
+  color: var(--text);
+}
+
+.shortcuts h3 {
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.shortcuts dl {
+  margin: 0;
+  display: grid;
+  gap: 5px;
+}
+
+.shortcuts dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+}
+
+.shortcuts dt {
+  color: var(--text);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 10px;
+}
+
+.shortcuts dd {
+  margin: 0;
+  color: var(--text2);
+  text-align: right;
+}
+
+/* Barra común portaleada a CreationShell */
+.toolbar {
+  --line: #e7e7e3;
+  --hover: #efefec;
+  --text: #111110;
+  --text2: #4f4f4a;
+  --text3: #686862;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font: 13px/1.35 Inter, "Segoe UI", system-ui, sans-serif;
+  color: #111110;
+}
+
+.toolbar > button,
+.toolbar > span > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 9px;
+  border: 1px solid #d4d4cf;
+  border-radius: 8px;
+  background: #fff;
+  color: #111110;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.toolbar > button:hover,
+.toolbar > span > button:hover {
+  background: #efefec;
+  border-color: #d4d4cf;
+}
+
+.toolbar > button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.toolbar > button[aria-pressed='true'] {
+  background: #111110;
+  border-color: #111110;
+  color: #fff;
+}
+
+.toolbar svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.toolbar .primary {
+  background: #111110;
+  border-color: #111110;
+  color: #fff;
+}
+
+.toolbar .primary:hover {
+  background: #2b2b29;
+}
+
+.toolbar .location {
+  height: 28px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #4f4f4a;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.toolbar > .fileWrap > button,
+.toolbar > button[aria-label='Deshacer'],
+.toolbar > button[aria-label='Rehacer'],
+.toolbar > .shortcutsWrap > button,
+.toolbar > button[title^='Guion'] {
+  border-color: transparent;
+  background: none;
+}
+
+.toolbar > .fileWrap > button:hover,
+.toolbar > button[aria-label='Deshacer']:hover,
+.toolbar > button[aria-label='Rehacer']:hover,
+.toolbar > .shortcutsWrap > button:hover,
+.toolbar > button[title^='Guion']:hover {
+  background: #efefec;
+}
+
+.toolbar > button[aria-label='Deshacer'],
+.toolbar > button[aria-label='Rehacer'],
+.toolbar > .shortcutsWrap > button {
+  min-width: 28px;
+  padding: 0;
+}
+
+.toolbar .fileShade {
+  top: var(--shell-bar, 0px);
+}
+
+.toolbar .shortcuts {
+  top: calc(100% + 10px);
+  z-index: 100;
+  color: #111110;
+  background: #fff;
+}
+
+.toolbar .shortcuts h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.toolbar .historiaName {
+  color: #111110;
+}
+
+.toolbar .historiaName small {
+  color: #686862;
+}
+
+.headerActions.toolbar > button:not([hidden]) {
+  display: inline-flex;
+}
+
+@media (max-width: 1700px) {
+  .toolbar {
+    gap: 4px;
+  }
+
+  .toolbar .location {
+    display: none;
+  }
+
+  .toolbar .historiaName {
+    max-width: 165px;
+  }
+}
+
+@media (max-width: 1500px) {
+  .toolbar {
+    gap: 3px;
+  }
+
+  .toolbar .historiaName {
+    max-width: 140px;
+  }
+}
+
+@media (max-width: 1350px) {
+  .toolbar .historiaName {
+    max-width: 120px;
+  }
+}
+
+@media (max-width: 1250px) {
+  .toolbar .location,
+  .headerActions .location {
+    display: none;
+  }
+
+  .header nav button {
+    padding: 0 8px;
+  }
+
+  .header .brand strong {
+    font-size: 15px;
+  }
+}
+
+@media (max-width: 1150px) {
+  .header {
+    gap: 12px;
+  }
+
+  .header nav button {
+    font-size: 10px;
+    padding: 0 8px;
+  }
+
+  .headerActions {
+    gap: 3px;
+  }
+
+  .headerActions button {
+    font-size: 10px;
+  }
+
+  .headerActions svg {
+    width: 13px;
+    height: 13px;
+  }
+}
+
+@media (max-width: 850px) {
+  .header nav button span,
+  .headerActions > button:nth-child(2),
+  .headerActions > button:nth-child(3) {
+    display: none;
+  }
+
+  .header nav button {
+    width: 34px;
+    padding: 0;
+  }
+}

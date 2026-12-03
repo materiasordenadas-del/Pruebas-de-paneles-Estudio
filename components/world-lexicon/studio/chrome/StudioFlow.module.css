@@ -1,0 +1,126 @@
+.flowNode {
+  width: 190px;
+  background: #fff;
+  border: 1px solid var(--line2);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  color: var(--text);
+  font: 12px/1.45 Inter, "Segoe UI", sans-serif;
+  overflow: visible;
+}
+
+.nodeTitle {
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  border-bottom: 1px solid var(--line);
+  background: var(--sunk);
+  border-radius: 9px 9px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.flowNode p {
+  padding: 10px;
+  min-height: 44px;
+  font-size: 12px;
+  color: var(--text2);
+}
+
+.activeNode {
+  box-shadow: 0 0 0 2px #111110, 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.nodeOption {
+  position: relative;
+  margin: 4px 9px 7px;
+  padding: 4px 6px;
+  background: var(--side);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 11px;
+  color: var(--text2);
+}
+
+.flowNode[data-kind='gate'] {
+  border-color: #e7c27a;
+  background: #fffaf0;
+}
+
+.flowNode[data-kind='gate'] .nodeTitle {
+  background: #fdf3dc;
+  border-color: #f3d89b;
+  color: #7a4a06;
+}
+
+.flowNode[data-kind='start'] {
+  border-color: #a3d6b4;
+}
+
+.flowNode[data-kind='start'] .nodeTitle {
+  background: #e2f4e8;
+  border-color: #a3d6b4;
+  color: #17603a;
+}
+
+.flowNode[data-kind='actor'] {
+  border-color: #a3d6b4;
+}
+
+.flowNode[data-kind='actor'] .nodeTitle {
+  background: #e2f4e8;
+  border-color: #a3d6b4;
+  color: #17603a;
+}
+
+.flowNode[data-kind='dialogue'] {
+  border-color: #eeb1c7;
+}
+
+.flowNode[data-kind='dialogue'] .nodeTitle {
+  background: #fbe7ef;
+  border-color: #eeb1c7;
+  color: #8c1d48;
+}
+
+.flowNode[data-kind='sound'] {
+  border-color: #c5b9ee;
+}
+
+.flowNode[data-kind='sound'] .nodeTitle {
+  background: #eeeafb;
+  border-color: #c5b9ee;
+  color: #4b2b99;
+}
+
+.flowNode[data-kind='ghost'] {
+  border-style: dashed;
+  border-color: var(--line2);
+  background: var(--side);
+  opacity: 0.85;
+}
+
+.flowNode[data-kind='ghost'] .nodeTitle {
+  background: var(--sunk);
+  border-color: var(--line2);
+}
+
+.nodeIssue {
+  margin-left: auto;
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #d97706;
+  color: #fff;
+  font-weight: 700;
+  font-size: 10px;
+}
+
+.nodeIssue[data-severe='true'] {
+  background: var(--err);
+  color: #fff;
+}
