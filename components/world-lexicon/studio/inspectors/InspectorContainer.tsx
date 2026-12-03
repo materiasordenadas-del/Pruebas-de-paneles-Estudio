@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import type { Cue, StudioScene } from '@/features/story-studio/model';
 import type { EngineHost } from '../../EngineStage';
 import type { PointerSplitEvent } from '../hooks/useStudioLayout';
@@ -14,6 +14,11 @@ const TAB_LABELS: Record<StudioTab, string> = {
   actors: 'Personajes',
   interaction: 'Interacción',
   life: 'Vida',
+};
+
+export type InspectorFocusRequest = {
+  section: string;
+  nonce: number;
 };
 
 export type InspectorContainerProps = {
@@ -33,6 +38,7 @@ export type InspectorContainerProps = {
   selectedCue: Cue | undefined;
   sceneContent: ReactNode;
   activeTabContent: ReactNode;
+  focusRequest?: InspectorFocusRequest | null;
 };
 
 /**
@@ -56,7 +62,30 @@ export function InspectorContainer({
   selectedCue,
   sceneContent,
   activeTabContent,
+  focusRequest,
 }: InspectorContainerProps) {
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!focusRequest || rightCollapsed) return;
+    let timer = 0;
+    const raf = requestAnimationFrame(() => {
+      const container = scrollRef.current;
+      if (!container) return;
+      const target = container.querySelector<HTMLElement>(`[data-inspector-section="${focusRequest.section}"]`);
+      if (!target) return;
+      target.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      target.classList.remove(styles.sectionFlash);
+      void target.offsetWidth;
+      target.classList.add(styles.sectionFlash);
+      timer = window.setTimeout(() => target.classList.remove(styles.sectionFlash), 950);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      if (timer) window.clearTimeout(timer);
+    };
+  }, [focusRequest, rightCollapsed, tab]);
+
   return (
     <aside className={styles.rightDock} data-studio-role="right" aria-label="Dirección y acciones" aria-hidden={rightCollapsed || undefined}>
       {!rightCollapsed && (
@@ -84,7 +113,7 @@ export function InspectorContainer({
             </button>
           ))}
         </div>
-        <div className={styles.inspector}>
+        <div className={styles.inspector} ref={scrollRef}>
           {tab === 'scene' && sceneContent}
           {!student && (
             <>

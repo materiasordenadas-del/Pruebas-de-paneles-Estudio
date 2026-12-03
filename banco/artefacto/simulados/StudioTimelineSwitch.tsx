@@ -19,7 +19,7 @@ export function StudioTimelineSwitch(props: Parameters<typeof StudioTimeline>[0]
     <>
       <button type="button" data-artefacto="pro" aria-pressed={pro} onClick={() => setPro(p => !p)}
         title="Artefacto: alterna entre la copia mejorada (Secuencia Pro) y la Secuencia original del Estudio"
-        style={{ position: 'absolute', right: 8, top: 4, zIndex: 5, minHeight: 24, padding: '0 10px', fontSize: 12, background: pro ? '#e8efff' : undefined, borderColor: pro ? '#1d4ed8' : undefined, color: pro ? '#1d4ed8' : undefined }}>
+        style={{ position: 'absolute', right: 176, top: 6, zIndex: 5, minHeight: 24, padding: '0 9px', fontSize: 11.5, background: pro ? '#e8efff' : undefined, borderColor: pro ? '#1d4ed8' : undefined, color: pro ? '#1d4ed8' : undefined }}>
         Secuencia Pro
       </button>
       <View {...props} />

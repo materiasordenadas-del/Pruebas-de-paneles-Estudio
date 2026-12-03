@@ -5,6 +5,7 @@ import type { StudioAudioAsset } from '@/features/story-studio/browser-media';
 import { chainCue, dialogueDuration, type FlowIssue } from '@/features/story-studio/editing';
 import type { SceneLight } from '@/features/story-studio/light';
 import type { Cue, Sequence, Shot, StudioProject, StudioScene, StudioSource, Vec3 } from '@/features/story-studio/model';
+import { dbLabel, fadeSoundEnvelope, setSoundEnvelope, soundEnvelopePoints } from '@/features/story-studio/secuencia-pro';
 import { PathControls } from './PathControls';
 import { CameraCueInspector } from '../../StudioCameraRigs';
 import { StudioLightCueInspector } from '../../StudioLightControls';
@@ -52,6 +53,7 @@ export type MomentPanelProps = {
   pickWalkDestination: (cueId: string) => void;
   drawWalkPath: (cueId: string, insertAt?: number) => void;
   setStatus: (message: string) => void;
+  onPreviewLight?: (light: SceneLight | null) => void;
 };
 
 /** Inspector del momento actual y de la acción (cue) seleccionada en la secuencia. */
@@ -94,6 +96,7 @@ export function MomentPanel({
   pickWalkDestination,
   drawWalkPath,
   setStatus,
+  onPreviewLight,
 }: MomentPanelProps) {
   const pointIndex = selectedCue && pathPoint?.cueId === selectedCue.id ? pathPoint.index : null;
   const pathControls = selectedCue?.kind === 'actor' && (
@@ -373,7 +376,7 @@ export function MomentPanel({
             </label>
           </div>
           {selectedCue.kind === 'dialogue' && (
-            <>
+            <div data-inspector-section="dialogue">
               <label>
                 Intervención de la Story
                 <select
@@ -471,7 +474,7 @@ export function MomentPanel({
                   }
                 />
               </label>
-            </>
+            </div>
           )}
           {(selectedCue.kind === 'cameraSwitch' || selectedCue.kind === 'cameraMove') && (
             <CameraCueInspector scene={scene} cue={selectedCue} editCue={editCue} />
@@ -514,7 +517,7 @@ export function MomentPanel({
             </>
           )}
           {selectedCue.kind === 'actor' && (
-            <>
+            <div data-inspector-section="actor">
               <label>
                 Actuación
                 <select
@@ -534,33 +537,36 @@ export function MomentPanel({
               </label>
               {(selectedCue.action === 'walk' || selectedCue.path?.length || selectedCue.destination || selectedCue.behavior) ? pathControls : null}
               <p className={styles.hint}>Se reutilizan los clips disponibles del modelo. Los gestos requieren su animación correspondiente.</p>
-            </>
+            </div>
           )}
           {selectedCue.kind === 'light' && (
-            <StudioLightCueInspector
-              from={lightAt(selectedCue.at)}
-              light={selectedCue.light}
-              easing={selectedCue.easing}
-              name={selectedCue.label}
-              onLight={next =>
-                editCue(c => {
-                  if (c.kind === 'light') c.light = next;
-                })
-              }
-              onEasing={e =>
-                editCue(c => {
-                  if (c.kind === 'light') c.easing = e;
-                })
-              }
-              onName={n =>
-                editCue(c => {
-                  if (c.kind === 'light' && n.trim()) c.label = n;
-                })
-              }
-            />
+            <div data-inspector-section="light">
+              <StudioLightCueInspector
+                from={lightAt(selectedCue.at)}
+                light={selectedCue.light}
+                easing={selectedCue.easing}
+                name={selectedCue.label}
+                onPreview={onPreviewLight}
+                onLight={next =>
+                  editCue(c => {
+                    if (c.kind === 'light') c.light = next;
+                  })
+                }
+                onEasing={e =>
+                  editCue(c => {
+                    if (c.kind === 'light') c.easing = e;
+                  })
+                }
+                onName={n =>
+                  editCue(c => {
+                    if (c.kind === 'light' && n.trim()) c.label = n;
+                  })
+                }
+              />
+            </div>
           )}
           {selectedCue.kind === 'sound' && (
-            <>
+            <div data-inspector-section="sound">
               <label>
                 Archivo de sonido
                 <input
@@ -573,12 +579,12 @@ export function MomentPanel({
                 />
               </label>
               <label>
-                Volumen
+                Volumen · <span style={{ fontVariantNumeric: 'tabular-nums' }}>{Math.round(selectedCue.volume * 100)} % ({dbLabel(selectedCue.volume)})</span>
                 <input
                   type="range"
                   min="0"
                   max="1"
-                  step=".05"
+                  step=".02"
                   value={selectedCue.volume}
                   onChange={e =>
                     editCue(c => {
@@ -587,7 +593,48 @@ export function MomentPanel({
                   }
                 />
               </label>
-            </>
+              <div className={styles.inlineButtons} style={{ marginTop: 8, flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() =>
+                    editSequence(s => {
+                      const nextEnv = fadeSoundEnvelope(soundEnvelopePoints(selectedCue), 'in', 1, selectedCue.duration);
+                      s.cues = setSoundEnvelope(s.cues, selectedCue.id, nextEnv);
+                    })
+                  }
+                >
+                  Fade entrada (1 s)
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    editSequence(s => {
+                      const nextEnv = fadeSoundEnvelope(soundEnvelopePoints(selectedCue), 'out', 1, selectedCue.duration);
+                      s.cues = setSoundEnvelope(s.cues, selectedCue.id, nextEnv);
+                    })
+                  }
+                >
+                  Fade salida (1 s)
+                </button>
+                {selectedCue.volumeEnvelope && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      editCue(c => {
+                        if (c.kind === 'sound') delete c.volumeEnvelope;
+                      })
+                    }
+                  >
+                    Restablecer curva
+                  </button>
+                )}
+              </div>
+              <p className={styles.hint}>
+                {selectedCue.volumeEnvelope
+                  ? `Curva de volumen activa con ${selectedCue.volumeEnvelope.length} nodos. Haz doble clic sobre la onda en Secuencia para añadir más.`
+                  : 'Arrastra los nodos sobre la forma de onda en Secuencia o usa los fundidos rápidos.'}
+              </p>
+            </div>
           )}
         </>
       )}

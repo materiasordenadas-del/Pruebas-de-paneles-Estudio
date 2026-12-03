@@ -45,6 +45,9 @@ export type StudioViewportProps = {
   scene: StudioScene;
   sequence: Sequence;
   cameraView: 'camera' | 'free';
+  setCameraView?: (view: 'camera' | 'free') => void;
+  pilotCamera?: string | null;
+  onStopPilot?: () => void;
   studentInset: boolean;
   setStudentInset: (v: boolean | ((old: boolean) => boolean)) => void;
   toggleCameraLock: () => void;
@@ -103,6 +106,9 @@ export function StudioViewport({
   scene,
   sequence,
   cameraView,
+  setCameraView,
+  pilotCamera,
+  onStopPilot,
   studentInset,
   setStudentInset,
   toggleCameraLock,
@@ -269,6 +275,17 @@ export function StudioViewport({
             >
               {scene.cameraLocked ? '🔒 Fijada' : '🔓 Fijar cámara'}
             </button>
+            {setCameraView && (
+              <button
+                type="button"
+                data-artefacto="libre"
+                aria-pressed={cameraView === 'free'}
+                title="Alterna entre la cámara de la historia y la Vista libre (para manipular cámaras 3D con gizmo o menú contextual)"
+                onClick={() => setCameraView(cameraView === 'free' ? 'camera' : 'free')}
+              >
+                {cameraView === 'free' ? 'Vista libre' : 'Ver libre'}
+              </button>
+            )}
             {cameraView === 'free' && (
               <button
                 aria-pressed={studentInset}
@@ -300,15 +317,31 @@ export function StudioViewport({
           <button onClick={cancelPick}>Cancelar (Esc)</button>
         </div>
       )}
-      {!picking && cameraGizmo && !student && (
-        <div className={styles.cameraGizmoBar} role="toolbar" aria-label="Manipulador de punto de cámara">
-          <span className={styles.cameraGizmoLabel} title="Ctrl + clic en otro punto morado para seleccionar varios">
+      {!picking && pilotCamera && !student && (
+        <div className={styles.cameraGizmoBar} role="status" aria-label="Pilotando cámara">
+          <span className={styles.cameraGizmoLabel}>
+            <strong>Pilotando: {scene.cameras?.find(c => c.id === pilotCamera)?.name ?? 'Cámara'}</strong> · Arrastra para orbitar · WASD/QE para volar
+          </span>
+          {onStopPilot && (
+            <button type="button" className={styles.pilotStopBtn} onClick={onStopPilot}>
+              Salir (Esc)
+            </button>
+          )}
+        </div>
+      )}
+      {!picking && !pilotCamera && cameraGizmo && !student && (
+        <div className={styles.cameraGizmoBar} role="toolbar" aria-label="Manipulador de cámara">
+          <span className={styles.cameraGizmoLabel} title="Atajos: G para mover, R para rotar, Esc para soltar">
             <span className={styles.cameraGizmoDot} />
             {cameraGizmo.count > 1 ? (
               <strong>{cameraGizmo.count} puntos seleccionados</strong>
-            ) : (
+            ) : cameraGizmo.index >= 0 ? (
               <>
                 <strong>{cameraGizmo.name}</strong> · Punto {cameraGizmo.index + 1}
+              </>
+            ) : (
+              <>
+                <strong>{cameraGizmo.name}</strong> · Cámara
               </>
             )}
           </span>
@@ -333,6 +366,11 @@ export function StudioViewport({
           <button type="button" className={styles.cameraGizmoClose} title="Soltar selección (Esc)" onClick={onClearCameraGizmo}>
             ✕
           </button>
+        </div>
+      )}
+      {cameraView === 'free' && studentInset && !student && (
+        <div className={styles.studentInsetLabel} aria-hidden="true">
+          Vista del estudiante
         </div>
       )}
       <div className={styles.stageCorner}>

@@ -39,7 +39,9 @@ export type Cue = {
       /** Cambio de la vida en reposo desde este momento (ánimo, energía, mirada): ver actor-life.ts. */
       vida?: ActorLifeOverride }
   | { kind: 'dialogue'; sentenceId: string; speakerId: string | null; audioUrl?: string }
-  | { kind: 'sound'; audioUrl: string; volume: number; label: string }
+  | { kind: 'sound'; audioUrl: string; volume: number; label: string;
+      /** Envolvente multipunto opcional de ganancia relativa (0–1,5) sobre el volumen base. */
+      volumeEnvelope?: { at: number; volume: number }[] }
   /** Switcher: qué cámara con nombre se ve desde este instante (camera-model.ts). */
   | CameraSwitchFields
   /** Hace avanzar el progreso (0–1) del camino o la órbita de una cámara. */
@@ -179,7 +181,17 @@ export function validateProject(raw: unknown, source: StudioSource): asserts raw
           case 'cameraSwitch': if (!cameras.has(cue.cameraId) || !id(cue.label) || transitionProblem(cue.transition) || originProblem(cue.origin)) fail('Cambio de cámara inválido.'); break;
           case 'cameraMove': if (!cameras.has(cue.cameraId) || !number(cue.from, 0, 1) || !number(cue.to, 0, 1) || (cue.easing !== undefined && !CAMERA_EASINGS.includes(cue.easing))) fail('Movimiento de cámara inválido.'); break;
           case 'dialogue': if (!source.sentences.some(s => s.id === cue.sentenceId) || (cue.speakerId !== null && !actors.has(cue.speakerId)) || (cue.audioUrl !== undefined && !media(cue.audioUrl))) fail('El diálogo debe referir una frase y un personaje existentes.'); break;
-          case 'sound': if (!media(cue.audioUrl) || !number(cue.volume, 0, 1) || !id(cue.label)) fail('Sonido inválido.'); break;
+          case 'sound': {
+            if (!media(cue.audioUrl) || !number(cue.volume, 0, 1) || !id(cue.label)) fail('Sonido inválido.');
+            if (cue.volumeEnvelope !== undefined) {
+              const env = cue.volumeEnvelope;
+              if (!Array.isArray(env) || env.length < 2 || env.length > 64 || env[0]?.at !== 0 || env[env.length - 1]?.at !== 1 ||
+                !env.every((pt, i) => obj(pt) && number(pt.at, 0, 1) && (!i || pt.at > env[i - 1].at) && number(pt.volume, 0, 1.5))) {
+                fail('Envolvente de sonido inválida.');
+              }
+            }
+            break;
+          }
           case 'light': { const problem = lightCueProblem(cue as unknown as Record<string, unknown>); if (problem) fail(problem); break; }
           default: fail('Tipo de acción desconocido.');
         }

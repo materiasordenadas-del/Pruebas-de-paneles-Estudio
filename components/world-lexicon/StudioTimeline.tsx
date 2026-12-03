@@ -40,6 +40,15 @@ export type StudioTimelineActions = {
   onUndo: () => void;
   onRedo: () => void;
   onOpenWorkshop?: (editor: 'body' | 'face', actorId?: string) => void;
+  selectedCameraId?: string | null;
+  onInspectTrack?: (track: string, cueId?: string) => void;
+  onPreviewLight?: (light: { sol: number; luna: number; temperatura?: number; anguloSol?: number; niebla?: number } | null) => void;
+  onSelectCameraRig?: (cameraId: string) => void;
+  onCameraGizmo?: (cameraId: string, mode: 'translate' | 'rotate') => void;
+  onPilotCamera?: (cameraId: string) => void;
+  onEditCameraBody?: (cameraId: string, kind: 'static' | 'follow' | 'path' | 'orbit') => void;
+  onEditCameraAim?: (cameraId: string, kind: 'fixed' | 'actor' | 'group' | 'point') => void;
+  onAddCameraCue?: (kind: 'cut' | 'blend' | 'move', cameraId: string, at: number) => void;
 };
 
 export function StudioTimeline({

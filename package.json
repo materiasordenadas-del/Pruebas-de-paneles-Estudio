@@ -4,8 +4,11 @@
   "type": "module",
   "description": "Banco de trabajo del Estudio: espejo 1:1 de los archivos reales (ver ESPEJO.json) + escena de prueba. Solo para compilar y probar.",
   "scripts": {
+    "dev": "node banco/build.mjs && node banco/servir.mjs",
+    "start": "node banco/servir.mjs",
     "build": "node banco/build.mjs",
     "serve": "node banco/servir.mjs",
+    "lint": "node banco/build.mjs",
     "verificar": "node banco/verificar-espejo.mjs"
   },
   "dependencies": {

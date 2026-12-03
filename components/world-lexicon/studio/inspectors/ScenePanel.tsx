@@ -1,7 +1,7 @@
 "use client";
 
 import { resizeScene, setSceneEntries } from '@/features/story-studio/editing';
-import { DEFAULT_LIGHT } from '@/features/story-studio/light';
+import { DEFAULT_LIGHT, type SceneLight } from '@/features/story-studio/light';
 import { SCENE_AMBIENTS, type SceneAmbient, type StudioProject, type StudioScene } from '@/features/story-studio/model';
 import { StudioLightLevels } from '../../StudioLightControls';
 import { StudioSceneInspector } from '../../StudioSceneInspector';
@@ -22,6 +22,7 @@ export type ScenePanelProps = {
   markObject: () => void;
   removeScene: () => void;
   setStatus: (message: string) => void;
+  onPreviewLight?: (light: SceneLight | null) => void;
 };
 
 /** Inspector de propiedades de la escena: duración, transición, variante, luz y objetos tocables. */
@@ -38,6 +39,7 @@ export function ScenePanel({
   markObject,
   removeScene,
   setStatus,
+  onPreviewLight,
 }: ScenePanelProps) {
   return (
     <>
@@ -98,36 +100,39 @@ export function ScenePanel({
               ))}
             </select>
           </label>
-          <h4>Luz al empezar la escena</h4>
-          <label className={styles.check}>
-            <input
-              type="checkbox"
-              checked={!!scene.light}
-              onChange={e =>
-                edit(copy => {
-                  const target = copy.scenes.find(s => s.id === scene.id)!;
-                  if (e.target.checked) target.light = { ...DEFAULT_LIGHT };
-                  else delete target.light;
-                })
-              }
-            />
-            Dirigir el sol y la luna en esta escena
-          </label>
-          {scene.light && (
-            <StudioLightLevels
-              light={scene.light}
-              label="Luz inicial"
-              onChange={next =>
-                edit(copy => {
-                  copy.scenes.find(s => s.id === scene.id)!.light = next;
-                })
-              }
-            />
-          )}
-          <p className={styles.hint}>
-            Para un anochecer o un amanecer, añade una acción «Luz» en el momento: la pista «Luz» de la línea de tiempo pasa de esta luz a
-            la que elijas durante lo que dure el clip. Hoy la entiende la colina de Don Quijote; en las ciudades manda «Luz de la escena».
-          </p>
+          <div data-inspector-section="scene-light">
+            <h4>Luz al empezar la escena</h4>
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                checked={!!scene.light}
+                onChange={e =>
+                  edit(copy => {
+                    const target = copy.scenes.find(s => s.id === scene.id)!;
+                    if (e.target.checked) target.light = { ...DEFAULT_LIGHT };
+                    else delete target.light;
+                  })
+                }
+              />
+              Dirigir el sol y la luna en esta escena
+            </label>
+            {scene.light && (
+              <StudioLightLevels
+                light={scene.light}
+                label="Luz inicial"
+                onPreview={onPreviewLight}
+                onChange={next =>
+                  edit(copy => {
+                    copy.scenes.find(s => s.id === scene.id)!.light = next;
+                  })
+                }
+              />
+            )}
+            <p className={styles.hint}>
+              Para un anochecer o un amanecer, añade una acción «Luz» en el momento: la pista «Luz» de la línea de tiempo pasa de esta luz a
+              la que elijas durante lo que dure el clip. Hoy la entiende la colina de Don Quijote; en las ciudades manda «Luz de la escena».
+            </p>
+          </div>
           <h4>Objetos que puede tocar</h4>
           <div className={styles.chips}>
             {scene.entryIds.map(id => (

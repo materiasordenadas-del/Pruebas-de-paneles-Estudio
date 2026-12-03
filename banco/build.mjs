@@ -24,7 +24,10 @@ const file = base => { for (const e of EXT) { const f = base + e; if (fs.existsS
 const plugin = {
   name: 'estudio-banco',
   setup(build) {
-    build.onResolve({ filter: /^\/[^/]/ }, a => ({ path: a.path, external: true })); // /story-studio/x.png etc.: URLs absolutas del sitio, se dejan tal cual
+    build.onResolve({ filter: /^\/[^/]/ }, a => {
+      if (a.kind === 'entry-point' || fs.existsSync(a.path)) return undefined;
+      return { path: a.path, external: true };
+    }); // /story-studio/x.png etc.: URLs absolutas del sitio, se dejan tal cual
     build.onResolve({ filter: /^@real\// }, a => ({ path: file(path.join(ROOT, a.path.slice(6))) })); // sin redirección: el módulo real
     build.onResolve({ filter: /^(\.\.?\/|@\/)/ }, a => {
       const base = a.path.startsWith('@/') ? path.join(ROOT, a.path.slice(2)) : path.resolve(a.resolveDir, a.path);

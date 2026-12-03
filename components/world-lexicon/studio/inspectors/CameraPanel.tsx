@@ -1,8 +1,9 @@
 "use client";
 
 import type { Cue, Sequence, Shot, StudioProject, StudioScene, Vec3 } from '@/features/story-studio/model';
+import { SPEED_PRESETS } from '@/features/story-studio/secuencia-pro';
 import { StudioCameraProperties } from '../../StudioCameraProperties';
-import { StudioCameraRigs } from '../../StudioCameraRigs';
+import { CameraCueInspector, StudioCameraRigs } from '../../StudioCameraRigs';
 import type { PickHandler } from '../hooks/useStudioEngineBridge';
 import styles from './CameraPanel.module.css';
 
@@ -33,9 +34,12 @@ export type CameraPanelProps = {
   sendView: (shot: Shot) => void;
   auditCameras: () => void;
   autoDirect: () => void;
+  selectedCameraId?: string | null;
+  onSelectCameraId?: (id: string | null) => void;
+  onCameraGizmo?: (cameraId: string, mode: 'translate' | 'rotate') => void;
 };
 
-/** Inspector de cámara: plano inicial/animado, permiso de mirar alrededor y cámaras con nombre. */
+/** Inspector de cámara: plano inicial/animado, clip de cámara seleccionado, permiso de mirar alrededor y cámaras con nombre. */
 export function CameraPanel({
   project,
   scene,
@@ -63,10 +67,44 @@ export function CameraPanel({
   sendView,
   auditCameras,
   autoDirect,
+  selectedCameraId,
+  onSelectCameraId,
+  onCameraGizmo,
 }: CameraPanelProps) {
   return (
     <>
       <h3>Dirección de cámara</h3>
+      {(selectedCue?.kind === 'cameraSwitch' || selectedCue?.kind === 'cameraMove') && (
+        <div data-inspector-section="camera-cue" style={{ padding: '8px 0 12px', borderBottom: '1px solid var(--line)', marginBottom: 10 }}>
+          <h4 style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}>
+            Clip seleccionado · {selectedCue.duration.toFixed(2)} s
+          </h4>
+          <CameraCueInspector scene={scene} cue={selectedCue} editCue={editCue} />
+          <label>
+            Velocidad del clip
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+              {SPEED_PRESETS.map(mult => (
+                <button
+                  key={mult}
+                  type="button"
+                  style={{ minHeight: 28, padding: '0 9px', fontSize: 12, fontVariantNumeric: 'tabular-nums' }}
+                  onClick={() =>
+                    editCue(c => {
+                      const nextDur = Math.max(0.05, Math.round((c.duration / mult) * 100) / 100);
+                      c.duration = nextDur;
+                      if (c.kind === 'cameraSwitch' && c.transition.kind === 'blend') {
+                        c.transition.duration = Math.max(0.05, Math.min(nextDur, Math.round((c.transition.duration / mult) * 100) / 100));
+                      }
+                    })
+                  }
+                >
+                  {mult}×
+                </button>
+              ))}
+            </div>
+          </label>
+        </div>
+      )}
       <label>
         Plano que editas
         <select
@@ -128,45 +166,50 @@ export function CameraPanel({
         El estudiante puede mirar alrededor
       </label>
       {!student && (
-        <StudioCameraRigs
-          project={project}
-          scene={scene}
-          sequence={sequence}
-          time={playbackTime}
-          ready={ready}
-          view={cameraView}
-          onView={setCameraView}
-          pilot={pilotCamera}
-          onPilot={id => {
-            if (id && scene.cameraLocked) {
-              setStatus('La cámara del estudiante está fijada: desbloquéala para pilotar una cámara.');
-              return;
+        <div data-inspector-section="camera-rigs">
+          <StudioCameraRigs
+            project={project}
+            scene={scene}
+            sequence={sequence}
+            time={playbackTime}
+            ready={ready}
+            view={cameraView}
+            onView={setCameraView}
+            pilot={pilotCamera}
+            onPilot={id => {
+              if (id && scene.cameraLocked) {
+                setStatus('La cámara del estudiante está fijada: desbloquéala para pilotar una cámara.');
+                return;
+              }
+              setPilotCamera(id);
+              setStatus(id ? 'Pilotando: mueve la vista y la cámara se actualiza al soltar.' : 'Pilotaje terminado.');
+            }}
+            safeZones={safeZones}
+            onSafeZones={setSafeZones}
+            change={change}
+            status={setStatus}
+            capture={captureCamera}
+            startPick={startPick}
+            goTo={shot => {
+              if (cameraView === 'camera') setCameraView('free');
+              sendView(shot);
+            }}
+            select={setSelectedCueId}
+            audit={auditCameras}
+            auditing={cameraAuditing}
+            auditNote={cameraAuditNote}
+            autoDirect={autoDirect}
+            onPace={pace =>
+              edit(copy => {
+                const target = copy.scenes.find(s => s.id === scene.id)!;
+                target.autoDirection = { ...(target.autoDirection ?? { suppressed: [] }), pace };
+              })
             }
-            setPilotCamera(id);
-            setStatus(id ? 'Pilotando: mueve la vista y la cámara se actualiza al soltar.' : 'Pilotaje terminado.');
-          }}
-          safeZones={safeZones}
-          onSafeZones={setSafeZones}
-          change={change}
-          status={setStatus}
-          capture={captureCamera}
-          startPick={startPick}
-          goTo={shot => {
-            if (cameraView === 'camera') setCameraView('free');
-            sendView(shot);
-          }}
-          select={setSelectedCueId}
-          audit={auditCameras}
-          auditing={cameraAuditing}
-          auditNote={cameraAuditNote}
-          autoDirect={autoDirect}
-          onPace={pace =>
-            edit(copy => {
-              const target = copy.scenes.find(s => s.id === scene.id)!;
-              target.autoDirection = { ...(target.autoDirection ?? { suppressed: [] }), pace };
-            })
-          }
-        />
+            selectedCameraId={selectedCameraId}
+            onSelectCameraId={onSelectCameraId}
+            onCameraGizmo={onCameraGizmo}
+          />
+        </div>
       )}
     </>
   );

@@ -28,12 +28,20 @@ export type CameraRigsProps = {
   audit: () => void; auditing: boolean; auditNote: string | null;
   autoDirect?: () => void;
   onPace?: (pace: DirectorPace) => void;
+  selectedCameraId?: string | null;
+  onSelectCameraId?: (id: string | null) => void;
+  onCameraGizmo?: (cameraId: string, mode: 'translate' | 'rotate') => void;
 };
 
 /** Cámaras con nombre de la escena: se añade debajo de la dirección de cámara existente, sin sustituirla. */
 export function StudioCameraRigs(p: CameraRigsProps) {
   const { scene } = p, cameras = scene.cameras ?? [];
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [internalSelectedId, setInternalSelectedId] = useState<string | null>(null);
+  const selectedId = p.selectedCameraId !== undefined ? p.selectedCameraId : internalSelectedId;
+  const setSelectedId = (id: string | null) => {
+    setInternalSelectedId(id);
+    p.onSelectCameraId?.(id);
+  };
   const [deleting, setDeleting] = useState<string | null>(null);
   const [reassignTo, setReassignTo] = useState('');
   const [pathHeight, setPathHeight] = useState(1.6);
@@ -70,6 +78,12 @@ export function StudioCameraRigs(p: CameraRigsProps) {
         <div className={styles.inlineButtons}>
           <button onClick={() => setSelectedId(camera.id === selectedId ? null : camera.id)}>{camera.id === selectedId ? 'Cerrar' : 'Editar'}</button>
           <button disabled={!p.ready} onClick={() => goTo(camera)} title="Lleva la vista a esta cámara en el instante actual">Ver</button>
+          {p.onCameraGizmo && (
+            <>
+              <button disabled={!p.ready} onClick={() => { setSelectedId(camera.id); p.onCameraGizmo!(camera.id, 'translate'); }} title="Manipular posición X/Y/Z en Vista libre (G)">Mover</button>
+              <button disabled={!p.ready} onClick={() => { setSelectedId(camera.id); p.onCameraGizmo!(camera.id, 'rotate'); }} title="Manipular rotación X/Y/Z en Vista libre (R)">Girar</button>
+            </>
+          )}
           <button aria-pressed={p.pilot === camera.id} disabled={!p.ready} onClick={() => p.onPilot(p.pilot === camera.id ? null : camera.id)} title="Al mover la vista se actualiza la pose de reposo de esta cámara (un paso de deshacer por gesto)">Pilotar</button>
           <button onClick={() => run(() => placeCameraSwitch(p.project, p.sequence.id, camera.id, p.time), ({ project, id }) => { p.change(project); p.select(id); p.status(`Corte a «${camera.name}».`); })}>✂ Cortar aquí</button>
           <button disabled={!!camera.cutOnly} onClick={() => run(() => placeCameraSwitch(p.project, p.sequence.id, camera.id, p.time, { kind: 'blend', duration: 1, easing: 'easeInOut', route: 'linear' }), ({ project, id }) => { p.change(project); p.select(id); p.status(`Mezcla hacia «${camera.name}».`); })}>⤳ Mezclar aquí</button>

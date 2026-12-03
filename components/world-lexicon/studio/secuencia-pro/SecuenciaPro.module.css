@@ -1,56 +1,206 @@
-/* Secuencia Pro — tema claro del Estudio. Sol ámbar, luna violeta, sonido verde azulado: se distinguen por luminosidad. */
-.pro {
+/* Secuencia Pro — tema claro del Estudio. Sol ámbar, luna violeta, sonido verde azulado, cámara azul. */
+.proShell {
   --sun: #b86a00;
-  --sun-soft: rgba(232, 160, 40, .16);
+  --sun-soft: rgba(232, 160, 40, 0.22);
   --moon: #5b47c2;
   --sound: #1f6f6a;
-  --sound-soft: #dcefed;
+  --sound-soft: #cbe7e4;
+  --sound-wave: #2b8a83;
   --sound-line: #0f4f4a;
+  --cam-accent: #1d4ed8;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+}
+
+/* Barra superior compacta (28 px) sin aumentar la altura del dock inferior */
+.proToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 28px;
+  min-height: 28px;
+  padding: 0 8px;
+  background: #fafaf9;
+  border-bottom: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--text2);
+  flex-shrink: 0;
+}
+
+.proToolbarGroup {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.filterLabel {
+  font-weight: 500;
+  color: var(--text3);
+}
+
+.filterSelect {
+  height: 22px;
+  min-height: 0;
+  padding: 0 22px 0 7px;
+  border: 1px solid var(--line2);
+  border-radius: 5px;
+  background: #fff;
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 500;
+  max-width: 210px;
+  cursor: pointer;
+}
+
+.filterSelect:focus-visible {
+  outline: 2px solid #111110;
+  outline-offset: 1px;
+}
+
+.trackCount {
+  color: var(--text3);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.zoomBar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.zoomBar button {
+  min-width: 22px;
+  min-height: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text2);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.zoomBar button:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.zoomRange {
+  width: 82px;
+  height: 16px;
+  margin: 0 2px;
+  accent-color: #111110;
+  cursor: pointer;
+}
+
+.zoomReadout {
+  min-width: 36px;
+  text-align: right;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text2);
+}
+
+.toolbarBtn {
+  border-color: var(--line2) !important;
+  background: #fff !important;
+  color: var(--text) !important;
+}
+
+.toolbarBtn:hover {
+  background: var(--hover) !important;
+}
+
+.proBody {
+  flex: 1;
+  min-height: 0;
+}
+
+.proBody :global(.timeline-editor-edit-area) {
+  margin-top: 0;
 }
 
 .badge {
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 650;
-  letter-spacing: .04em;
+  letter-spacing: 0.04em;
   color: #fff;
   background: #2b2a27;
   border-radius: 4px;
   padding: 2px 5px;
-  margin-right: 2px;
 }
 
-.fit {
-  font-size: 11.5px !important;
-  padding: 0 6px !important;
-  border: 1px solid var(--line) !important;
-  border-radius: 5px;
+.trackLabelBtn {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 30px;
+  min-height: 0;
+  flex-shrink: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  padding: 0 10px 0 14px;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.trackLabelBtn:hover {
+  background: rgba(17, 17, 16, 0.045);
+}
+
+.trackLabelBtn[data-active='true'] {
+  background: #eef3ff;
+  color: var(--cam-accent);
+  box-shadow: inset 3px 0 0 var(--cam-accent);
 }
 
 .tallLabel {
   flex-direction: column;
   align-items: flex-start !important;
   justify-content: center;
-  gap: 3px;
+  gap: 2px;
 }
 
 .tallLabel small {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 450;
   color: var(--text3);
 }
 
-.dotSun, .dotMoon {
+.dotSun,
+.dotMoon {
   display: inline-block;
-  width: 10px;
+  width: 9px;
   height: 3px;
   border-radius: 2px;
   background: var(--sun);
 }
 
-.dotMoon { background: var(--moon); }
+.dotMoon {
+  background: var(--moon);
+}
 
 .clipFrame {
   position: relative;
@@ -65,14 +215,42 @@
   outline-offset: -2px;
 }
 
+.cameraClipHighlight {
+  box-shadow: 0 0 0 1.5px var(--cam-accent) inset;
+  background: #dbe8ff !important;
+  border-color: #6b96ee !important;
+}
+
+.clipMeta {
+  margin-left: auto;
+  padding-left: 6px;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.72;
+}
+
 /* ——— Luz ——— */
 .lightLane {
   position: relative;
   width: 100%;
   height: 100%;
-  background: linear-gradient(180deg, #fbf7ee 0%, #f2f0fb 100%);
-  border: 1px solid #ddd6c4;
+  border: 1px solid rgba(80, 72, 58, 0.32);
   border-radius: 6px;
+  overflow: hidden;
+  user-select: none;
+  touch-action: none;
+  cursor: ns-resize;
+}
+
+.lightVeil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.16) 100%);
+  pointer-events: none;
+}
+
+.lightLane[data-dark='true'] .lightVeil {
+  background: linear-gradient(180deg, rgba(14, 18, 36, 0.25) 0%, rgba(14, 18, 36, 0.12) 100%);
 }
 
 .lightLane svg {
@@ -80,126 +258,390 @@
   inset: 0;
   width: 100%;
   height: 100%;
-}
-
-.lightGrid { stroke: #d9d5ca; stroke-width: 1; stroke-dasharray: 4 6; vector-effect: non-scaling-stroke; }
-.sunArea { fill: var(--sun-soft); }
-.sunLine, .moonLine { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.sunLine { stroke: var(--sun); }
-.moonLine { stroke: var(--moon); stroke-dasharray: 5 3; }
-
-.lightLabel {
-  position: absolute;
-  left: 6px;
-  top: 3px;
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  max-width: calc(100% - 30px);
-  overflow: hidden;
-  white-space: nowrap;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: #3a332a;
   pointer-events: none;
 }
 
-.lightLabel em, .soundLabel em {
-  font-style: normal;
-  font-weight: 450;
-  color: #6b6458;
+.lightGrid {
+  stroke: rgba(255, 255, 255, 0.5);
+  stroke-width: 1;
+  stroke-dasharray: 4 6;
+  vector-effect: non-scaling-stroke;
 }
 
-.lightKey {
+.sunArea {
+  fill: var(--sun-soft);
+}
+
+.sunLine,
+.moonLine {
+  fill: none;
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+  transition: stroke-width 0.1s ease, opacity 0.1s ease;
+}
+
+.sunLine {
+  stroke: #e08200;
+}
+
+.moonLine {
+  stroke: #7a68e8;
+  stroke-dasharray: 5 3;
+}
+
+.sunLine[data-active='true'],
+.moonLine[data-active='true'] {
+  stroke-width: 2.8;
+}
+
+.lightHeader {
   position: absolute;
-  right: 9px;
-  width: 11px;
-  height: 11px;
-  /* El Estudio da a todo botón min-height: 34px y border-radius: 8px (StoryStudio.module.css, :where(.studioScope) button). */
+  left: 22px;
+  top: 2px;
+  right: 22px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  pointer-events: none;
+  z-index: 3;
+  min-width: 0;
+}
+
+.lightLabel {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  color: #241f18;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.72);
+  pointer-events: auto;
+}
+
+.laneTitleText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lightLane[data-dark='true'] .lightLabel {
+  color: #f8fafc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.lightLabel em,
+.soundLabel em {
+  font-style: normal;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+
+.lightChannels {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  pointer-events: auto;
+}
+
+.lightChannelBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
   min-height: 0;
   min-width: 0;
-  border-radius: 2px;
+  padding: 0 4px;
+  border-radius: 4px;
+  border: 1px solid rgba(36, 31, 24, 0.2);
+  background: rgba(255, 255, 255, 0.78);
+  color: #241f18;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lightChannelBtn:hover {
+  background: #fff;
+  border-color: rgba(36, 31, 24, 0.45);
+}
+
+.lightChannelBtn[data-channel='sol'][aria-pressed='true'] {
+  background: var(--sun);
+  border-color: #fff;
+  color: #fff;
+}
+
+.lightChannelBtn[data-channel='luna'][aria-pressed='true'] {
+  background: var(--moon);
+  border-color: #fff;
+  color: #fff;
+}
+
+.lightPoint {
+  position: absolute;
+  display: block;
+  width: 10px;
+  height: 10px;
+  min-width: 0;
+  min-height: 0;
   padding: 0;
-  margin: -5.5px 0 0;
-  transform: rotate(45deg);
-  border: 2px solid #fff;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, .25);
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--sun);
+  border-radius: 50%;
+  background: #fff;
+  cursor: grab;
+  z-index: 3;
+  opacity: 0.8;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.lightPoint::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.lightPoint[data-channel='luna'] {
+  border-color: var(--moon);
+}
+
+.lightPoint[data-endpoint='true'] {
   cursor: ns-resize;
+  border-radius: 3px;
+}
+
+.lightPoint[data-focused='true'] {
+  z-index: 4;
+  opacity: 1;
+}
+
+.lightPoint[data-active='true'],
+.lightPoint:hover,
+.lightPoint:focus-visible {
+  background: var(--sun);
+  border-color: #fff;
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1.18);
+  outline: 2px solid #111110;
+  outline-offset: 1px;
+}
+
+.lightPoint[data-channel='luna'][data-active='true'],
+.lightPoint[data-channel='luna']:hover,
+.lightPoint[data-channel='luna']:focus-visible {
+  background: var(--moon);
+}
+
+.lightHoverThumb {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 2px solid var(--sun);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+  pointer-events: none;
   z-index: 2;
 }
 
-.lightKey[data-channel='sol'] { background: var(--sun); }
-.lightKey[data-channel='luna'] { background: var(--moon); right: 22px; }
-.lightKey:hover, .lightKey:focus-visible { outline: 2px solid #111110; outline-offset: 1px; }
+.lightHoverThumb[data-channel='luna'] {
+  border-color: var(--moon);
+}
 
-/* ——— Sonido ——— */
+/* ——— Grip común para mover clips con onda sin estorbar al regulador ——— */
+.laneDragHandle {
+  cursor: grab;
+  padding: 1px 5px 1px 3px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(2px);
+}
+
+.lightLane[data-dark='true'] .laneDragHandle {
+  background: rgba(14, 18, 36, 0.48);
+}
+
+.laneDragHandle:active {
+  cursor: grabbing;
+}
+
+.gripDots {
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: -1px;
+  opacity: 0.65;
+  line-height: 1;
+}
+
+.waveGuideX {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: rgba(17, 17, 16, 0.26);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.lightLane[data-dark='true'] .waveGuideX {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.laneLiveBadge {
+  position: absolute;
+  bottom: 3px;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(17, 17, 16, 0.82);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 4;
+}
+
+.laneLiveBadge[data-dragging='true'] {
+  background: #111110;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+/* ——— Sonido (Forma de onda + curva multipunto) ——— */
 .soundLane {
   position: relative;
   width: 100%;
   height: 100%;
-  background: #f4f9f8;
-  border: 1px solid #a8d0cc;
+  background: #f2f9f8;
+  border: 1px solid #96c7c2;
   border-radius: 6px;
+  user-select: none;
+  touch-action: none;
+  cursor: ns-resize;
 }
 
-.soundBody {
+.soundLane svg {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 6px;
-  background: var(--sound-soft);
+  inset: 0;
+  width: 100%;
+  height: 100%;
   pointer-events: none;
+}
+
+.soundBaseline {
+  stroke: #9dc8c3;
+  stroke-width: 1;
+  stroke-dasharray: 3 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.soundWavePath {
+  fill: rgba(31, 111, 106, 0.34);
+  stroke: var(--sound-wave);
+  stroke-width: 0.9;
+  vector-effect: non-scaling-stroke;
+}
+
+.soundEnvelopeLine {
+  fill: none;
+  stroke: var(--sound-line);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 
 .soundLabel {
   position: absolute;
-  left: 6px;
-  top: 3px;
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  max-width: calc(100% - 12px);
+  left: 22px;
+  top: 2px;
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  max-width: calc(100% - 44px);
   overflow: hidden;
   white-space: nowrap;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--sound-line);
-  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.85);
+  pointer-events: auto;
+  z-index: 3;
 }
 
-.volumeLine {
+.soundHoverThumb {
   position: absolute;
-  left: 0;
-  right: 0;
+  width: 10px;
   height: 10px;
-  min-height: 0;
-  border-radius: 0;
-  padding: 0;
-  border: 0;
-  background: linear-gradient(transparent 4px, var(--sound) 4px, var(--sound) 6px, transparent 6px);
-  cursor: ns-resize;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--sound-line);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  pointer-events: none;
   z-index: 2;
 }
 
-.volumeLine:hover, .volumeLine:focus-visible {
-  background: linear-gradient(transparent 3px, var(--sound-line) 3px, var(--sound-line) 7px, transparent 7px);
-  outline: none;
+.soundPoint {
+  position: absolute;
+  display: block;
+  width: 10px;
+  height: 10px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  border: 2px solid var(--sound-line);
+  border-radius: 50%;
+  background: #fff;
+  cursor: grab;
+  z-index: 3;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+}
+
+.soundPoint::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+}
+
+.soundPoint[data-endpoint='true'] {
+  cursor: ns-resize;
+  border-radius: 3px;
+}
+
+.soundPoint[data-active='true'],
+.soundPoint:hover,
+.soundPoint:focus-visible {
+  background: var(--sound);
+  border-color: #fff;
+  transform: translate(-50%, -50%) scale(1.18);
+  outline: 2px solid #111110;
+  outline-offset: 1px;
 }
 
 /* ——— Menú contextual de carril ——— */
 .laneMenu {
   position: fixed;
   z-index: 1000;
-  min-width: 248px;
-  max-width: 320px;
-  max-height: min(560px, calc(100vh - 16px));
+  min-width: 260px;
+  max-width: 340px;
+  max-height: min(580px, calc(100vh - 16px));
   overflow: auto;
   padding: 5px;
   background: #fff;
   border: 1px solid #d8d6d0;
   border-radius: 9px;
-  box-shadow: 0 10px 30px rgba(20, 18, 14, .16);
-  font-size: 12.5px;
+  box-shadow: 0 12px 32px rgba(20, 18, 14, 0.18);
+  font-size: 12px;
   color: #22211e;
 }
 
@@ -212,56 +654,100 @@
 
 .laneMenuHeading {
   padding: 7px 8px 3px;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 650;
-  letter-spacing: .05em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: #74716a;
 }
 
-.laneMenu hr { border: 0; border-top: 1px solid #ecebe7; margin: 4px 0; }
+.laneMenu hr {
+  border: 0;
+  border-top: 1px solid #ecebe7;
+  margin: 4px 0;
+}
 
 .laneMenu > button {
   display: flex;
   width: 100%;
+  min-height: 28px;
   justify-content: space-between;
   align-items: baseline;
   gap: 12px;
-  padding: 6px 8px;
+  padding: 5px 8px;
   border: 0;
   border-radius: 5px;
   background: none;
   color: inherit;
   text-align: left;
   font: inherit;
+  cursor: pointer;
 }
 
-.laneMenu > button small { color: #74716a; font-size: 11px; }
-.laneMenu > button:hover:not(:disabled), .laneMenu > button:focus-visible { background: #f1f0ec; outline: none; }
-.laneMenu > button:disabled { color: #a9a69e; }
-.laneMenu > button[data-danger] { color: #a3261b; }
-.laneMenu > button[data-checked]::after { content: '✓'; font-weight: 700; }
+.laneMenu > button small {
+  color: #74716a;
+  font-size: 11px;
+}
+
+.laneMenu > button:hover:not(:disabled),
+.laneMenu > button:focus-visible {
+  background: #f1f0ec;
+  outline: none;
+}
+
+.laneMenu > button:disabled {
+  color: #a9a69e;
+  cursor: default;
+}
+
+.laneMenu > button[data-danger] {
+  color: #a3261b;
+}
+
+.laneMenu > button[data-checked]::after {
+  content: '✓';
+  font-weight: 700;
+}
 
 .laneMenuRow {
   display: grid;
-  grid-template-columns: 88px 1fr;
+  grid-template-columns: 84px 1fr;
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
 }
 
-.laneMenuRow > span { color: #55524b; }
-.laneMenuRow > div { display: flex; flex-wrap: wrap; gap: 3px; }
+.laneMenuRow > span {
+  color: #55524b;
+  font-size: 11.5px;
+}
+
+.laneMenuRow > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
 
 .laneMenuRow button {
-  padding: 3px 7px;
+  min-height: 24px;
+  padding: 2px 6px;
   border: 1px solid #dcdad4;
   border-radius: 5px;
   background: #fff;
   font: inherit;
-  font-size: 11.5px;
+  font-size: 11px;
   color: inherit;
+  cursor: pointer;
 }
 
-.laneMenuRow button:hover, .laneMenuRow button:focus-visible { background: #f1f0ec; outline: none; }
-.laneMenuRow button[aria-checked='true'] { background: #22211e; border-color: #22211e; color: #fff; }
+.laneMenuRow button:hover,
+.laneMenuRow button:focus-visible {
+  background: #f1f0ec;
+  outline: none;
+}
+
+.laneMenuRow button[aria-checked='true'] {
+  background: #22211e;
+  border-color: #22211e;
+  color: #fff;
+}

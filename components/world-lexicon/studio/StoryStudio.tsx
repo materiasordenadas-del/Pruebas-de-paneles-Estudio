@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { checkDirection } from '@/features/story-studio/checks';
+import { aimFor, bodyFor, editCamera, placeCameraMove, placeCameraSwitch } from '@/features/story-studio/camera-editing';
+import type { CameraAim, CameraBody } from '@/features/story-studio/camera-model';
+import type { SceneLight } from '@/features/story-studio/light';
 import type { Cue, Shot, StudioSource, Vec3 } from '@/features/story-studio/model';
 import type { WorldLexiconService } from '@/features/world-lexicon';
 import type { EngineHost } from '../EngineStage';
@@ -26,13 +29,14 @@ import { useStudioShortcuts } from './hooks/useStudioShortcuts';
 import { useStudioWorkshops } from './hooks/useStudioWorkshops';
 import { ActorPanel } from './inspectors/ActorPanel';
 import { CameraPanel } from './inspectors/CameraPanel';
-import { InspectorContainer } from './inspectors/InspectorContainer';
+import { InspectorContainer, type InspectorFocusRequest } from './inspectors/InspectorContainer';
 import { InteractionPanel } from './inspectors/InteractionPanel';
 import { LifePanel } from './inspectors/LifePanel';
 import { MomentPanel } from './inspectors/MomentPanel';
 import { ScenePanel } from './inspectors/ScenePanel';
 import { WorkshopPathPanel } from './inspectors/WorkshopPathPanel';
 import { StudioModals } from './modals/StudioModals';
+import { LaneMenu, type LaneMenuItem } from './secuencia-pro/LaneMenu';
 import {
   FLOW_VIEWS,
   STUDIO_TABS,
@@ -93,6 +97,9 @@ export function StoryStudio({
   const [dragSequence, setDragSequence] = useState<string | null>(null);
   const [hasWorkshopFlag, setHasWorkshopFlag] = useState(false);
   const [sceneLiveFlag, setSceneLiveFlag] = useState(false);
+  const [selectedCameraId, setSelectedCameraId] = useState<string | null>(null);
+  const [inspectorFocus, setInspectorFocus] = useState<InspectorFocusRequest | null>(null);
+  const [viewportCameraMenu, setViewportCameraMenu] = useState<{ cameraId: string; x: number; y: number } | null>(null);
 
   const active = !host || host.mode === 'estudio';
   const activeRef = useRef(active); activeRef.current = active;
@@ -133,6 +140,18 @@ export function StoryStudio({
     capture: useCallback(fn => captureProxy.current(fn), []),
     setActorId: doc.setActorId, setTab, setStatus, defaultCharacterId: doc.actor?.characterId,
   });
+  const openInspector = useCallback(
+    (nextTab: StudioTab, section?: string) => {
+      layout.setFocusMode(false);
+      layout.updateStudioLayout({ rightCollapsed: false });
+      setTab(nextTab);
+      if (section) {
+        setInspectorFocus(prev => ({ section, nonce: (prev?.nonce ?? 0) + 1 }));
+      }
+    },
+    [layout],
+  );
+
   const engine = useStudioEngineBridge({
     viewerUrl, service, host, externalStageSlotEl: workspaceSlots?.centerSlotEl ?? null, active, activeRef, hasWorkshop: hasWorkshopFlag, sceneLive: sceneLiveFlag,
     project: doc.project, projectRef: doc.projectRef, source: doc.source, scene: doc.scene, sequence: doc.sequence,
@@ -143,11 +162,20 @@ export function StoryStudio({
       layout.setFocusMode(false);
       layout.updateStudioLayout({ rightCollapsed: false });
     },
+    selectedCameraId,
+    onSelectCameraFromViewport: (cameraId: string) => {
+      setSelectedCameraId(cameraId);
+      openInspector('camera', 'camera-rigs');
+    },
+    onCameraContextMenuFromViewport: (cameraId: string, x: number, y: number) => {
+      setSelectedCameraId(cameraId);
+      setViewportCameraMenu({ cameraId, x, y });
+    },
     actorId: doc.actorId, setActorId: doc.setActorId, selectedCueId: doc.selectedCueId, setSelectedCueId: doc.setSelectedCueId,
     select: doc.select, edit: doc.edit, editLife: doc.editLife, apply: doc.apply, changeRef: doc.changeRef,
     keyHandler, setStatus, setCharacters: chars.setCharacters, setCharacterClips: chars.setCharacterClips,
     setCharacterModels: chars.setCharacterModels, characterImports: chars.characterImports, characterDrop: chars.characterDrop,
-  });
+  } as Parameters<typeof useStudioEngineBridge>[0]);
   sendProxy.current = engine.send;
   captureProxy.current = engine.capture;
   connectedProxy.current = engine.connected;
@@ -245,6 +273,178 @@ export function StoryStudio({
     if (!cueClipboard) return;
     cmds.pasteTimelineCue(cueClipboard, { at: pb.playhead, snap: magnet });
   }, [cueClipboard, cmds.pasteTimelineCue, pb.playhead, magnet]);
+
+  const engineExtras = engine as typeof engine & {
+    selectCameraGizmo?: (cameraId: string, mode?: 'translate' | 'rotate', index?: number) => void;
+    previewLight?: (light: SceneLight | null) => void;
+  };
+
+  const handleCameraGizmo = useCallback(
+    (cameraId: string, mode: 'translate' | 'rotate') => {
+      setSelectedCameraId(cameraId);
+      engineExtras.selectCameraGizmo?.(cameraId, mode);
+    },
+    [engineExtras],
+  );
+
+  const handlePilotCamera = useCallback(
+    (cameraId: string | null) => {
+      if (cameraId && doc.scene.cameraLocked) {
+        setStatus('La cámara del estudiante está fijada: desbloquéala para pilotar una cámara.');
+        return;
+      }
+      if (cameraId) setSelectedCameraId(cameraId);
+      engine.setPilotCamera(cameraId);
+    },
+    [doc.scene.cameraLocked, engine],
+  );
+
+  const handleEditCameraBody = useCallback(
+    (cameraId: string, kind: CameraBody['kind']) => {
+      try {
+        const next = editCamera(doc.project, doc.scene.id, cameraId, cam => {
+          cam.body = bodyFor(kind, doc.scene, cam);
+        });
+        doc.change(next);
+        setSelectedCameraId(cameraId);
+        setStatus('Movimiento de cámara actualizado.');
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : 'No se pudo cambiar el movimiento de la cámara.');
+      }
+    },
+    [doc],
+  );
+
+  const handleEditCameraAim = useCallback(
+    (cameraId: string, kind: CameraAim['kind']) => {
+      try {
+        const next = editCamera(doc.project, doc.scene.id, cameraId, cam => {
+          cam.aim = aimFor(kind, doc.scene, cam);
+        });
+        doc.change(next);
+        setSelectedCameraId(cameraId);
+        setStatus('Orientación de cámara actualizada.');
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : 'No se pudo cambiar la orientación de la cámara.');
+      }
+    },
+    [doc],
+  );
+
+  const handleAddCameraCue = useCallback(
+    (kind: 'cut' | 'blend' | 'move', cameraId: string, at: number) => {
+      try {
+        const res =
+          kind === 'move'
+            ? placeCameraMove(doc.project, doc.sequence.id, cameraId, at)
+            : placeCameraSwitch(
+                doc.project,
+                doc.sequence.id,
+                cameraId,
+                at,
+                kind === 'cut' ? { kind: 'cut' } : { kind: 'blend', duration: 1, easing: 'easeInOut', route: 'linear' },
+              );
+        doc.change(res.project);
+        doc.setSelectedCueId(res.id);
+        setSelectedCameraId(cameraId);
+        openInspector('camera', 'camera-cue');
+        setStatus(kind === 'move' ? 'Movimiento de cámara añadido.' : kind === 'cut' ? 'Corte de cámara añadido.' : 'Mezcla de cámara añadida.');
+      } catch (error) {
+        setStatus(error instanceof Error ? error.message : 'No se pudo insertar el clip de cámara.');
+      }
+    },
+    [doc, openInspector],
+  );
+
+  const handleInspectTrack = useCallback(
+    (track: string, cueId?: string) => {
+      if (cueId) {
+        const cue = doc.sequence.cues.find(c => c.id === cueId);
+        if (!cue) return;
+        if (cue.kind === 'camera' || cue.kind === 'cameraSwitch' || cue.kind === 'cameraMove') {
+          if (cue.kind === 'cameraSwitch' || cue.kind === 'cameraMove') setSelectedCameraId(cue.cameraId);
+          openInspector('camera', cue.kind === 'camera' ? 'camera-rigs' : 'camera-cue');
+          return;
+        }
+        if (cue.kind === 'light') {
+          openInspector('moment', 'light');
+          return;
+        }
+        if (cue.kind === 'sound') {
+          openInspector('moment', 'sound');
+          return;
+        }
+        if (cue.kind === 'dialogue') {
+          openInspector('moment', 'dialogue');
+          return;
+        }
+        if (cue.kind === 'actor') {
+          doc.setActorId(cue.actorId);
+          openInspector('moment', 'actor');
+          return;
+        }
+      }
+
+      if (track === 'camera' || track.startsWith('camera:')) {
+        if (track.startsWith('camera:')) setSelectedCameraId(track.slice(7));
+        openInspector('camera', 'camera-rigs');
+        return;
+      }
+      if (track === 'light') {
+        const lightCue = doc.sequence.cues.find(c => c.kind === 'light');
+        if (lightCue) {
+          doc.setSelectedCueId(lightCue.id);
+          openInspector('moment', 'light');
+        } else {
+          openInspector('scene', 'scene-light');
+        }
+        return;
+      }
+      if (track === 'sound') {
+        const soundCue = doc.sequence.cues.find(c => c.kind === 'sound');
+        if (soundCue) doc.setSelectedCueId(soundCue.id);
+        openInspector('moment', 'sound');
+        return;
+      }
+      if (track === 'gallop-audio') {
+        const gallopCue = doc.sequence.cues.find(
+          c => c.kind === 'actor' && (c.gallopEnvelope !== undefined || c.gallopVolume !== undefined || /\bgalope\b/i.test(c.behavior?.name ?? '')),
+        );
+        if (gallopCue) doc.setSelectedCueId(gallopCue.id);
+        openInspector('moment', 'actor');
+        return;
+      }
+      if (track.startsWith('actor:')) {
+        doc.setActorId(track.slice(6));
+        openInspector('actors');
+        return;
+      }
+      if (track === 'dialogue') {
+        const dlg = doc.sequence.cues.find(c => c.kind === 'dialogue');
+        if (dlg) doc.setSelectedCueId(dlg.id);
+        openInspector('moment', 'dialogue');
+      }
+    },
+    [doc, openInspector],
+  );
+
+  const handleSelectCueFromTimeline = useCallback(
+    (id: string) => {
+      doc.setSelectedCueId(id);
+      const cue = doc.sequence.cues.find(c => c.id === id);
+      if (!cue) {
+        openInspector('moment');
+        return;
+      }
+      if (cue.kind === 'camera' || cue.kind === 'cameraSwitch' || cue.kind === 'cameraMove') {
+        if (cue.kind === 'cameraSwitch' || cue.kind === 'cameraMove') setSelectedCameraId(cue.cameraId);
+        openInspector('camera', cue.kind === 'camera' ? 'camera-rigs' : 'camera-cue');
+      } else {
+        openInspector('moment', cue.kind);
+      }
+    },
+    [doc, openInspector],
+  );
 
   useStudioShortcuts({
     keyHandler, activeRef, student: pb.student,
@@ -373,6 +573,7 @@ export function StoryStudio({
       studioLayout={layout.studioLayout} focusMode={layout.focusMode} setFocusMode={layout.setFocusMode}
       updateStudioLayout={layout.updateStudioLayout} panelWidths={layout.panelWidths} setPanelWidths={layout.setPanelWidths}
       resetLayout={layout.resetLayout} scene={doc.scene} sequence={doc.sequence} cameraView={engine.cameraView}
+      setCameraView={engine.setCameraView} pilotCamera={engine.pilotCamera} onStopPilot={() => engine.setPilotCamera(null)}
       studentInset={engine.studentInset} setStudentInset={engine.setStudentInset} toggleCameraLock={engine.toggleCameraLock}
       captureCamera={engine.captureCamera} edit={doc.edit} picking={engine.picking} cancelPick={engine.cancelPick}
       cameraGizmo={engine.cameraGizmo} onCameraGizmoMode={engine.setCameraGizmoMode} onClearCameraGizmo={engine.clearCameraGizmo}
@@ -392,11 +593,12 @@ export function StoryStudio({
       onCollapseRight={() => layout.updateStudioLayout({ rightCollapsed: true })} tab={tab} setTab={setTab}
       student={pb.student} scene={doc.scene} connected={engine.connected} zoneOptions={engine.zoneOptions}
       chooseScenario={engine.chooseScenario} openWorkshop={ws.openWorkshop} host={host} selectedCue={doc.selectedCue}
-      sceneContent={<ScenePanel project={doc.project} scene={doc.scene} student={pb.student} connected={engine.connected} picking={!!engine.picking} entryLabel={entryLabel} edit={doc.edit} apply={doc.apply} change={doc.change} markObject={engine.markObject} removeScene={doc.removeScene} setStatus={setStatus} />}
+      focusRequest={inspectorFocus}
+      sceneContent={<ScenePanel project={doc.project} scene={doc.scene} student={pb.student} connected={engine.connected} picking={!!engine.picking} entryLabel={entryLabel} edit={doc.edit} apply={doc.apply} change={doc.change} markObject={engine.markObject} removeScene={doc.removeScene} setStatus={setStatus} onPreviewLight={engineExtras.previewLight} />}
       activeTabContent={
-        tab === 'moment' ? <MomentPanel project={doc.project} source={doc.source} scene={doc.scene} sequence={doc.sequence} sequenceIndex={doc.sequenceIndex} selectedCue={doc.selectedCue} issues={doc.issues} coverage={doc.coverage} characterClips={chars.characterClips} audioAssets={pb.audioControls.assets} connected={engine.connected} picking={!!engine.picking} focusWithLine={focusWithLine} setFocusWithLine={setFocusWithLine} pathPoint={engine.pathPoint} setPathPoint={engine.setPathPoint} supportsAction={chars.supportsAction} cueStart={engine.cueStart} cueRoute={engine.cueRoute} lightAt={doc.lightAt} setSelectedCueId={doc.setSelectedCueId} setLastSpeakerId={doc.setLastSpeakerId} edit={doc.edit} editSequence={doc.editSequence} editCue={doc.editCue} apply={doc.apply} change={doc.change} syncAutoActing={doc.syncAutoActing} moveCurrentSequence={doc.moveCurrentSequence} copySequence={doc.copySequence} removeSequence={doc.removeSequence} copyCue={doc.copyCue} removeCue={doc.removeCue} autoActing={cmds.autoActing} capture={engine.capture} pickWalkDestination={engine.pickWalkDestination} drawWalkPath={engine.drawWalkPath} setStatus={setStatus} />
+        tab === 'moment' ? <MomentPanel project={doc.project} source={doc.source} scene={doc.scene} sequence={doc.sequence} sequenceIndex={doc.sequenceIndex} selectedCue={doc.selectedCue} issues={doc.issues} coverage={doc.coverage} characterClips={chars.characterClips} audioAssets={pb.audioControls.assets} connected={engine.connected} picking={!!engine.picking} focusWithLine={focusWithLine} setFocusWithLine={setFocusWithLine} pathPoint={engine.pathPoint} setPathPoint={engine.setPathPoint} supportsAction={chars.supportsAction} cueStart={engine.cueStart} cueRoute={engine.cueRoute} lightAt={doc.lightAt} setSelectedCueId={doc.setSelectedCueId} setLastSpeakerId={doc.setLastSpeakerId} edit={doc.edit} editSequence={doc.editSequence} editCue={doc.editCue} apply={doc.apply} change={doc.change} syncAutoActing={doc.syncAutoActing} moveCurrentSequence={doc.moveCurrentSequence} copySequence={doc.copySequence} removeSequence={doc.removeSequence} copyCue={doc.copyCue} removeCue={doc.removeCue} autoActing={cmds.autoActing} capture={engine.capture} pickWalkDestination={engine.pickWalkDestination} drawWalkPath={engine.drawWalkPath} setStatus={setStatus} onPreviewLight={engineExtras.previewLight} />
         : tab === 'actors' ? <ActorPanel scene={doc.scene} actor={doc.actor} characters={chars.characters} connected={engine.connected} ready={engine.ready} setActorId={doc.setActorId} replaceActorModel={cmds.replaceActorModel} edit={doc.edit} frameActor={engine.frameActor} openWorkshop={ws.openWorkshop} setMount={doc.setMount} removeActor={doc.removeActor} sendPlaceActor={(id, name) => { engine.send('PLACE', { actorId: id }); setStatus('Haz clic en el suelo para colocar a ' + name + ' · Esc cancela.'); }} setStatus={setStatus} />
-        : tab === 'camera' ? <CameraPanel project={doc.project} scene={doc.scene} sequence={doc.sequence} selectedCue={doc.selectedCue} playbackTime={pb.playback.time} ready={engine.ready} student={pb.student} cameraView={engine.cameraView} setCameraView={engine.setCameraView} pilotCamera={engine.pilotCamera} setPilotCamera={engine.setPilotCamera} safeZones={engine.safeZones} setSafeZones={engine.setSafeZones} cameraAuditing={engine.cameraAuditing} cameraAuditNote={engine.cameraAuditNote} setSelectedCueId={doc.setSelectedCueId} addCameraKey={engine.addCameraKey} edit={doc.edit} editCue={doc.editCue} change={doc.change} setStatus={setStatus} captureCamera={engine.captureCamera} startPick={engine.startPick} sendView={shot => engine.send('VIEW', { position: shot.position, target: shot.target, fov: shot.fov })} auditCameras={engine.auditCameras} autoDirect={cmds.autoDirect} />
+        : tab === 'camera' ? <CameraPanel project={doc.project} scene={doc.scene} sequence={doc.sequence} selectedCue={doc.selectedCue} playbackTime={pb.playback.time} ready={engine.ready} student={pb.student} cameraView={engine.cameraView} setCameraView={engine.setCameraView} pilotCamera={engine.pilotCamera} setPilotCamera={engine.setPilotCamera} safeZones={engine.safeZones} setSafeZones={engine.setSafeZones} cameraAuditing={engine.cameraAuditing} cameraAuditNote={engine.cameraAuditNote} setSelectedCueId={doc.setSelectedCueId} addCameraKey={engine.addCameraKey} edit={doc.edit} editCue={doc.editCue} change={doc.change} setStatus={setStatus} captureCamera={engine.captureCamera} startPick={engine.startPick} sendView={shot => engine.send('VIEW', { position: shot.position, target: shot.target, fov: shot.fov })} auditCameras={engine.auditCameras} autoDirect={cmds.autoDirect} selectedCameraId={selectedCameraId} onSelectCameraId={setSelectedCameraId} onCameraGizmo={handleCameraGizmo} />
         : tab === 'interaction' ? <InteractionPanel project={doc.project} source={doc.source} scene={doc.scene} sequence={doc.sequence} list={doc.list} entries={engine.entries} entryLabel={entryLabel} editSequence={doc.editSequence} apply={doc.apply} change={doc.change} />
         : tab === 'life' ? <LifePanel scene={doc.scene} characters={chars.characters} connected={engine.connected} ready={engine.ready} recordingLife={engine.recordingLife} edit={doc.edit} editLife={doc.editLife} editLifeLine={doc.editLifeLine} addLifePoint={engine.addLifePoint} recordLife={engine.recordLife} />
         : null
@@ -413,10 +615,10 @@ export function StoryStudio({
       issues={doc.issues} scenarios={engine.scenarios} onDockGripDown={layout.dockGripDown} onDockGripToggle={layout.dockGripToggle}
       onSelectSequence={doc.select} onReorderSequence={doc.reorderSequence} onAddScene={doc.addScene} onAddMoment={doc.addMoment}
       onSeek={time => pb.setPlayback(pb.director.current.seek(doc.list.findIndex(x => x.sequence.id === doc.sequenceId), time))}
-      onEditCues={cmds.editTimelineCues} onSelectCue={id => { doc.setSelectedCueId(id); setTab('moment'); }}
+      onEditCues={cmds.editTimelineCues} onSelectCue={handleSelectCueFromTimeline}
       onSelectSceneFromBoard={id => { doc.select(doc.project.scenes.find(s => s.id === id)!.sequences[0].id); setTab('scene'); }}
       onSelectFlowNode={(id, g) => { doc.select(id); if (g) setTab('interaction'); }}
-      onSelectFlowCue={id => { doc.setSelectedCueId(id); setTab('moment'); layout.setShowTime(true); }}
+      onSelectFlowCue={id => { doc.setSelectedCueId(id); openInspector('moment'); layout.setShowTime(true); }}
       onChangeProject={doc.change}
       timelineActions={{
         student: pb.student,
@@ -441,6 +643,15 @@ export function StoryStudio({
         onUndo: doc.undo,
         onRedo: doc.redo,
         onOpenWorkshop: (editor, targetActorId) => void ws.openWorkshop(editor, targetActorId),
+        selectedCameraId,
+        onInspectTrack: handleInspectTrack,
+        onPreviewLight: engineExtras.previewLight,
+        onSelectCameraRig: id => setSelectedCameraId(id),
+        onCameraGizmo: handleCameraGizmo,
+        onPilotCamera: id => handlePilotCamera(id),
+        onEditCameraBody: handleEditCameraBody,
+        onEditCameraAim: handleEditCameraAim,
+        onAddCameraCue: handleAddCameraCue,
       }}
     />
   );
@@ -457,24 +668,98 @@ export function StoryStudio({
     </>
   );
 
+  const viewportCamRig = viewportCameraMenu ? doc.scene.cameras?.find(c => c.id === viewportCameraMenu.cameraId) : undefined;
+  const viewportCamMenuItems: LaneMenuItem[] = viewportCamRig
+    ? [
+        {
+          kind: 'row',
+          label: 'Cuerpo',
+          options: (
+            [
+              ['static', 'Fija'],
+              ['follow', 'Seguir'],
+              ['path', 'Camino'],
+              ['orbit', 'Órbita'],
+            ] as const
+          ).map(([kind, label]) => ({
+            label,
+            checked: viewportCamRig.body.kind === kind,
+            onSelect: () => handleEditCameraBody(viewportCamRig.id, kind),
+          })),
+        },
+        {
+          kind: 'row',
+          label: 'Mirar',
+          options: (
+            [
+              ['fixed', 'Fija'],
+              ['actor', 'Actor'],
+              ['group', 'Grupo'],
+              ['point', 'Punto'],
+            ] as const
+          ).map(([kind, label]) => ({
+            label,
+            checked: viewportCamRig.aim.kind === kind,
+            onSelect: () => handleEditCameraAim(viewportCamRig.id, kind),
+          })),
+        },
+        { kind: 'separator' },
+        { kind: 'heading', label: 'Manipulación 3D' },
+        { kind: 'item', label: 'Mover (X/Y/Z)', hint: 'G', onSelect: () => handleCameraGizmo(viewportCamRig.id, 'translate') },
+        { kind: 'item', label: 'Rotar (X/Y/Z)', hint: 'R', onSelect: () => handleCameraGizmo(viewportCamRig.id, 'rotate') },
+        { kind: 'item', label: 'Pilotar cámara', hint: 'WASD / órbita', onSelect: () => handlePilotCamera(viewportCamRig.id) },
+        { kind: 'separator' },
+        { kind: 'heading', label: 'Insertar en Secuencia' },
+        {
+          kind: 'row',
+          label: 'En cursor',
+          options: [
+            { label: '✂ Corte', onSelect: () => handleAddCameraCue('cut', viewportCamRig.id, pb.playhead) },
+            { label: '⤳ Mezcla', onSelect: () => handleAddCameraCue('blend', viewportCamRig.id, pb.playhead) },
+            { label: '＋ Movimiento', onSelect: () => handleAddCameraCue('move', viewportCamRig.id, pb.playhead) },
+          ],
+        },
+        { kind: 'separator' },
+        {
+          kind: 'item',
+          label: 'Ver propiedades de cámara',
+          onSelect: () => {
+            setSelectedCameraId(viewportCamRig.id);
+            openInspector('camera', 'camera-rigs');
+          },
+        },
+      ]
+    : [];
+
   const modalsNode = (
-    <StudioModals
-      project={doc.project} source={doc.source} sequence={doc.sequence} soundPicker={soundPicker} soundUrl={soundUrl}
-      setSoundUrl={setSoundUrl} importingAudio={persist.importingAudio} audioAssets={pb.audioControls.assets}
-      onImportSound={file => void persist.importAudio(file, 'sound')} onBindSoundAsset={asset => persist.bindAudioAsset(asset, 'sound')}
-      onCloseSoundPicker={() => setSoundPicker(false)} onSubmitSoundUrl={cmds.submitSoundUrl} confirmation={confirmation}
-      onCancelConfirmation={() => setConfirmation(null)} onConfirmConfirmation={() => { const run = confirmation!.run; setConfirmation(null); run(); }}
-      scriptOpen={scriptOpen} onCloseScript={() => setScriptOpen(false)}
-      onGoToCue={(seqId, cueId) => { doc.select(seqId); doc.setSelectedCueId(cueId); setScriptOpen(false); }}
-      onPlaceSentence={sentenceId => doc.placeSentence(sentenceId)} onCreateMomentFromSentence={doc.sentenceAsMoment}
-      onStageUnused={cmds.stageUnused} onLineSpeaker={doc.setLineSpeaker} editorial={persist.editorial}
-      editingEditorial={persist.editing} onChangeEditorialText={text => persist.setEditorial(ed => ed ? { ...ed, text } : ed)}
-      onSaveEditorial={() => void persist.saveEditorial()} onCancelEditorial={() => persist.setEditorial(null)}
-      transferOpen={transferOpen} directionChecks={directionChecks} transferring={persist.transferring}
-      onGoToSequenceFromTransfer={seqId => { doc.select(seqId); setTransferOpen(false); }}
-      onExportPackage={() => void persist.exportPackage()} onExportProject={persist.exportProject}
-      onImportPackage={file => void persist.importPackage(file)} onCloseTransfer={() => setTransferOpen(false)}
-    />
+    <>
+      <StudioModals
+        project={doc.project} source={doc.source} sequence={doc.sequence} soundPicker={soundPicker} soundUrl={soundUrl}
+        setSoundUrl={setSoundUrl} importingAudio={persist.importingAudio} audioAssets={pb.audioControls.assets}
+        onImportSound={file => void persist.importAudio(file, 'sound')} onBindSoundAsset={asset => persist.bindAudioAsset(asset, 'sound')}
+        onCloseSoundPicker={() => setSoundPicker(false)} onSubmitSoundUrl={cmds.submitSoundUrl} confirmation={confirmation}
+        onCancelConfirmation={() => setConfirmation(null)} onConfirmConfirmation={() => { const run = confirmation!.run; setConfirmation(null); run(); }}
+        scriptOpen={scriptOpen} onCloseScript={() => setScriptOpen(false)}
+        onGoToCue={(seqId, cueId) => { doc.select(seqId); doc.setSelectedCueId(cueId); setScriptOpen(false); }}
+        onPlaceSentence={sentenceId => doc.placeSentence(sentenceId)} onCreateMomentFromSentence={doc.sentenceAsMoment}
+        onStageUnused={cmds.stageUnused} onLineSpeaker={doc.setLineSpeaker} editorial={persist.editorial}
+        editingEditorial={persist.editing} onChangeEditorialText={text => persist.setEditorial(ed => ed ? { ...ed, text } : ed)}
+        onSaveEditorial={() => void persist.saveEditorial()} onCancelEditorial={() => persist.setEditorial(null)}
+        transferOpen={transferOpen} directionChecks={directionChecks} transferring={persist.transferring}
+        onGoToSequenceFromTransfer={seqId => { doc.select(seqId); setTransferOpen(false); }}
+        onExportPackage={() => void persist.exportPackage()} onExportProject={persist.exportProject}
+        onImportPackage={file => void persist.importPackage(file)} onCloseTransfer={() => setTransferOpen(false)}
+      />
+      {viewportCameraMenu && viewportCamRig && (
+        <LaneMenu
+          x={viewportCameraMenu.x}
+          y={viewportCameraMenu.y}
+          title={`Cámara 3D · ${viewportCamRig.name}`}
+          items={viewportCamMenuItems}
+          onClose={() => setViewportCameraMenu(null)}
+        />
+      )}
+    </>
   );
 
   if (inWorkspaceHost) {
