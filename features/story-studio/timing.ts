@@ -1,15 +1,17 @@
 import type { Cue, Sequence } from './model.ts';
 
-/** 'camera' = Switcher (cues `camera` antiguos y `cameraSwitch`); `camera:<id>` = movimientos de una cámara con nombre. */
-export type TrackKey = 'camera' | 'dialogue' | 'sound' | 'light' | `actor:${string}` | `camera:${string}`;
+/** 'camera' = Switcher (cues `camera` antiguos y `cameraSwitch`); `camera:<id>` = movimientos de una cámara; `custom:<id>` = pista añadida por el usuario. */
+export type TrackKey = 'camera' | 'dialogue' | 'sound' | 'light' | `actor:${string}` | `camera:${string}` | `custom:${string}`;
 export const cueTrack = (cue: Cue): TrackKey =>
-  cue.kind === 'actor'
-    ? `actor:${cue.actorId}`
-    : cue.kind === 'cameraSwitch'
-      ? 'camera'
-      : cue.kind === 'cameraMove'
-        ? `camera:${cue.cameraId}`
-        : cue.kind;
+  cue.trackId
+    ? `custom:${cue.trackId}`
+    : cue.kind === 'actor'
+      ? `actor:${cue.actorId}`
+      : cue.kind === 'cameraSwitch'
+        ? 'camera'
+        : cue.kind === 'cameraMove'
+          ? `camera:${cue.cameraId}`
+          : cue.kind;
 
 const round = (n: number) => Math.round(n * 100) / 100;
 const EPSILON = 1e-6;

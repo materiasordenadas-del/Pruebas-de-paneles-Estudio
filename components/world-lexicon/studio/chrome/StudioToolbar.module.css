@@ -166,6 +166,67 @@
   text-overflow: ellipsis;
 }
 
+.presetGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 2px;
+  border: 1px solid var(--studio-line, #e5e5e0);
+  border-radius: 8px;
+  background: var(--studio-sunk, #f3f3f0);
+  flex-shrink: 0;
+}
+
+.presetGroup button {
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 7px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: var(--studio-text-secondary, #4f4f4a) !important;
+  font-size: 11.5px !important;
+  font-weight: 500 !important;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.presetGroup button:hover {
+  color: var(--studio-text, #141413) !important;
+}
+
+.presetGroup button[aria-pressed='true'] {
+  background: #ffffff !important;
+  color: var(--studio-accent, #2563eb) !important;
+  font-weight: 600 !important;
+  box-shadow: 0 0 0 1px var(--studio-accent-border, #bfdbfe), 0 1px 2px rgba(37, 99, 235, 0.08);
+}
+
+.commandBtn {
+  gap: 6px !important;
+  padding: 0 8px !important;
+  background: var(--studio-side, #fafaf9) !important;
+  border-color: var(--studio-line, #e5e5e0) !important;
+  color: var(--studio-text-secondary, #4f4f4a) !important;
+}
+
+.commandBtn:hover {
+  background: #ffffff !important;
+  border-color: var(--studio-line-strong, #d4d4ce) !important;
+  color: var(--studio-text, #141413) !important;
+}
+
+.commandKbd {
+  font-family: var(--studio-mono, "JetBrains Mono", monospace);
+  font-size: 10px;
+  color: var(--studio-text-muted, #686862);
+  padding: 1px 4px;
+  border: 1px solid var(--studio-line, #e5e5e0);
+  border-radius: 4px;
+  background: #ffffff;
+  line-height: 1.2;
+}
+
 /* Menú Archivo */
 .fileWrap {
   position: relative;
@@ -438,27 +499,49 @@
   }
 
   .toolbar .historiaName {
-    max-width: 165px;
+    max-width: 145px;
   }
 }
 
-@media (max-width: 1500px) {
+@media (max-width: 1560px) {
   .toolbar {
     gap: 3px;
   }
 
+  .toolbar > button,
+  .toolbar > span > button {
+    padding: 0 7px;
+    gap: 5px;
+    font-size: 11.5px;
+  }
+
   .toolbar .historiaName {
-    max-width: 140px;
+    max-width: 108px;
+    padding: 0 3px;
+    font-size: 12px;
+  }
+
+  .presetGroup button {
+    padding: 0 6px !important;
+    font-size: 11px !important;
+  }
+
+  .commandKbd {
+    display: none;
   }
 }
 
 @media (max-width: 1350px) {
   .toolbar .historiaName {
-    max-width: 120px;
+    max-width: 84px;
   }
 }
 
 @media (max-width: 1250px) {
+  .presetGroup {
+    display: none;
+  }
+
   .toolbar .location,
   .headerActions .location {
     display: none;

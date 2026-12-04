@@ -249,9 +249,22 @@ export function pasteCue(
   pasted.id = uid();
   let note: string | undefined;
 
+  const targetCustom = options.targetTrack?.startsWith('custom:')
+    ? sequence.customTracks?.find(t => t.id === options.targetTrack!.slice(7))
+    : undefined;
+
+  const isCompatibleCustom = (cue: Cue, kind: NonNullable<typeof targetCustom>['kind']) => {
+    if (kind === 'camera') return cue.kind === 'camera' || cue.kind === 'cameraSwitch' || cue.kind === 'cameraMove';
+    return cue.kind === kind;
+  };
+
   if (pasted.kind === 'actor') {
     let actorCue = pasted;
-    const requestedActorId = options.targetTrack?.startsWith('actor:') ? options.targetTrack.slice(6) : undefined;
+    const requestedActorId = options.targetTrack?.startsWith('actor:')
+      ? options.targetTrack.slice(6)
+      : targetCustom?.kind === 'actor'
+        ? targetCustom.actorId
+        : undefined;
     const targetActor = requestedActorId ? scene.actors.find(a => a.id === requestedActorId) : undefined;
     const originalActor = scene.actors.find(a => a.id === actorCue.actorId);
 
@@ -298,6 +311,14 @@ export function pasteCue(
     if (speakerId && !scene.actors.some(a => a.id === speakerId)) {
       pasted = { ...pasted, speakerId: null };
     }
+  }
+
+  if (targetCustom && isCompatibleCustom(pasted, targetCustom.kind)) {
+    pasted.trackId = targetCustom.id;
+  } else if (options.targetTrack && !options.targetTrack.startsWith('custom:')) {
+    delete pasted.trackId;
+  } else if (pasted.trackId && !sequence.customTracks?.some(t => t.id === pasted.trackId)) {
+    delete pasted.trackId;
   }
 
   const track = cueTrack(pasted);

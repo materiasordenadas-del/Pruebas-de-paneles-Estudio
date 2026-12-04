@@ -7,21 +7,39 @@
 :root {
   --studio-bg: #ffffff;
   --studio-side: #fafaf9;
-  --studio-sunk: #f3f3f1;
+  --studio-sunk: #f3f3f0;
   --studio-hover: #efefec;
   --studio-sel: #e9e9e6;
-  --studio-line: #e7e7e3;
-  --studio-line-strong: #d4d4cf;
-  --studio-text: #111110;
+  --studio-line: #e5e5e0;
+  --studio-line-strong: #d4d4ce;
+  --studio-text: #141413;
   --studio-text-secondary: #4f4f4a;
   --studio-text-muted: #686862;
+  --studio-accent: #2563eb;
+  --studio-accent-hover: #1d4ed8;
+  --studio-accent-soft: #eff6ff;
+  --studio-accent-border: #bfdbfe;
+  --studio-axis-x: #dc2626;
+  --studio-axis-y: #16a34a;
+  --studio-axis-z: #2563eb;
   --studio-err: #b42318;
   --studio-err-bg: #fdf1ef;
   --studio-err-border: #efc9c4;
   --studio-warn: #d97706;
-  --studio-warn-bg: #fdf3dc;
+  --studio-warn-bg: #fef7e6;
   --studio-warn-border: #f3d89b;
   --studio-warn-text: #7a4a06;
-  --studio-live: #1a7f4b;
-  --studio-font: Inter, "Segoe UI", system-ui, sans-serif;
+  --studio-live: #16a34a;
+  --studio-font: "Plus Jakarta Sans", Inter, "Segoe UI", system-ui, sans-serif;
+  --studio-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Jerarquía tipográfica y de superficie para paneles verticales (3 niveles) */
+  --studio-fs-cat: 14.5px;
+  --studio-fs-sub: 12.5px;
+  --studio-fs-label: 11.5px;
+  --studio-fs-body: 12.5px;
+  --studio-fs-meta: 11px;
+  --studio-cat-bg: #f3f3ef;
+  --studio-cat-bg-hover: #eaeae4;
+  --studio-panel-canvas: #f8f8f6;
 }

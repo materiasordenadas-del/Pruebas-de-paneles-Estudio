@@ -21,8 +21,13 @@ export type Actor = { id: string; characterId: string; name: string; position: V
   montura?: Mount;
   /** Objetos vinculados a huesos del personaje (shared/contracts/attachments.js), persistidos en todos los espacios. */
   attachments?: ActorAttachment[] };
+export const CUSTOM_TRACK_KINDS = ['sound', 'light', 'camera', 'dialogue', 'actor'] as const;
+export type CustomTrackKind = typeof CUSTOM_TRACK_KINDS[number];
+export type CustomTrack = { id: string; kind: CustomTrackKind; name: string; actorId?: string };
 export type Cue = {
   id: string; at: number; duration: number;
+  /** Pista personalizada opcional (`Sequence.customTracks`). Ausente = pista estándar según el tipo de acción. */
+  trackId?: string;
 } & (
   | { kind: 'camera'; shot: Shot; label: string }
   | { kind: 'actor'; actorId: string; action: 'idle' | 'walk' | 'turn' | 'look' | 'talk' | 'listen' | 'wave' | 'nod'; destination?: Vec3;
@@ -56,7 +61,7 @@ export type Gate = (
   | { kind: 'answer'; prompt: string; answers: string[] }
   | { kind: 'object'; prompt: string; entryIds: string[] }
 ) & { nextSequenceId?: string };
-export type Sequence = { id: string; name: string; cues: Cue[]; gate: Gate; duration?:number };
+export type Sequence = { id: string; name: string; cues: Cue[]; gate: Gate; duration?: number; customTracks?: CustomTrack[] };
 export type SceneTransition={kind:'fade'|'wipe';duration:number;easing?:CameraEasing};
 /** Lighting presets understood by the shared city light (Luz25D). Absent = keep the viewer's current light. */
 export const SCENE_AMBIENTS = ['manana', 'mediodia', 'tarde', 'nublado', 'noche'] as const;
@@ -165,9 +170,20 @@ export function validateProject(raw: unknown, source: StudioSource): asserts raw
       unique(sequence.id); sequences.add(sequence.id);
       if (!id(sequence.name) || !Array.isArray(sequence.cues) || sequence.cues.length > 1000 || !obj(sequence.gate)) fail('Secuencia o interacción inválida.');
       if(sequence.duration!==undefined&&!number(sequence.duration,0,3600))fail('Duración de momento inválida.');
+      const customTrackIds = new Set<string>();
+      if (sequence.customTracks !== undefined) {
+        if (!Array.isArray(sequence.customTracks) || sequence.customTracks.length > 64) fail('Pistas personalizadas inválidas.');
+        for (const tr of sequence.customTracks) {
+          if (!obj(tr) || !id(tr.id) || customTrackIds.has(tr.id) || !(CUSTOM_TRACK_KINDS as readonly string[]).includes(tr.kind as string) || !id(tr.name) || (tr.actorId !== undefined && !actors.has(tr.actorId as string))) {
+            fail('Pista personalizada inválida.');
+          }
+          customTrackIds.add(tr.id);
+        }
+      }
       for (const cue of sequence.cues) {
         if (!obj(cue)) fail('Acción inválida.'); unique(cue.id);
         if (!number(cue.at, 0, 3600) || !number(cue.duration, .05, 3600)) fail('Tiempo de acción inválido.');
+        if (cue.trackId !== undefined && (!id(cue.trackId) || !customTrackIds.has(cue.trackId))) fail('La acción apunta a una pista inexistente.');
         switch (cue.kind) {
           // A saved performance must belong to this exact character, not just a similar skeleton.
           case 'actor': {

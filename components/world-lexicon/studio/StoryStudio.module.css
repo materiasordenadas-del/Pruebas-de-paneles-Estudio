@@ -8,21 +8,25 @@
 .studioScope {
   --bg: var(--studio-bg, #ffffff);
   --side: var(--studio-side, #fafaf9);
-  --sunk: var(--studio-sunk, #f3f3f1);
+  --sunk: var(--studio-sunk, #f3f3f0);
   --hover: var(--studio-hover, #efefec);
   --sel: var(--studio-sel, #e9e9e6);
-  --line: var(--studio-line, #e7e7e3);
-  --line2: var(--studio-line-strong, #d4d4cf);
-  --text: var(--studio-text, #111110);
+  --line: var(--studio-line, #e5e5e0);
+  --line2: var(--studio-line-strong, #d4d4ce);
+  --text: var(--studio-text, #141413);
   --text2: var(--studio-text-secondary, #4f4f4a);
   --text3: var(--studio-text-muted, #686862);
   --muted: var(--studio-text-muted, #686862);
+  --accent: var(--studio-accent, #2563eb);
+  --accent-soft: var(--studio-accent-soft, #eff6ff);
+  --accent-border: var(--studio-accent-border, #bfdbfe);
   --err: var(--studio-err, #b42318);
   --panel: var(--studio-side, #fafaf9);
-  --blue: var(--studio-text, #111110);
+  --blue: var(--studio-accent, #2563eb);
+  --mono: var(--studio-mono, "JetBrains Mono", ui-monospace, monospace);
 
   color: var(--text);
-  font: 13px/1.45 var(--studio-font, Inter, "Segoe UI", system-ui, sans-serif);
+  font: 13px/1.45 var(--studio-font, "Plus Jakarta Sans", Inter, "Segoe UI", system-ui, sans-serif);
   box-sizing: border-box;
   color-scheme: light;
 }
@@ -154,7 +158,7 @@
 }
 
 :where(.studio, .studioScope) :is(button, a, input, select, summary):focus-visible {
-  outline: 2px solid #111110;
+  outline: 2px solid var(--accent, #2563eb);
   outline-offset: 2px;
 }
 
@@ -197,7 +201,7 @@
 }
 
 :where(.studio, .studioScope) input:is([type='checkbox'], [type='radio'], [type='range']) {
-  accent-color: #111110;
+  accent-color: var(--accent, #2563eb);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -219,6 +223,7 @@
   border-top: 1px solid var(--line);
   color: var(--text3);
   font-size: 11px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   min-width: 0;
 }

@@ -5,7 +5,7 @@
  */
 import type { CameraEasing } from './motion-easing.ts';
 import { LIGHT_LIMITS, sampleLight, type LightEnvelopePoint, type SceneLight } from './light.ts';
-import type { Cue } from './model.ts';
+import type { Cue, CustomTrack, CustomTrackKind, Sequence } from './model.ts';
 import { sampleEnvelopeAt, type SoundEnvelopePoint } from './audio-waveform.ts';
 import {
   GALLOP_MAX_POINTS, GALLOP_MAX_VOLUME, gallopVolumeAt, type GallopPoint,
@@ -45,7 +45,7 @@ export function lightCurve(cues: readonly Cue[], start: SceneLight, from: number
 /** Nueva transición de luz en `at` que lleva hasta `light`. Si no se da luz, mantiene la que había (una clave plana). */
 export function insertLightCue(
   cues: readonly Cue[], start: SceneLight, at: number,
-  opts: { light?: SceneLight; label?: string; duration?: number; easing?: CameraEasing } = {},
+  opts: { light?: SceneLight; label?: string; duration?: number; easing?: CameraEasing; trackId?: string } = {},
   uid: () => string = () => `cue-${crypto.randomUUID()}`,
 ): { cues: Cue[]; id: string } {
   const light = opts.light ?? sampleLight(cues, Math.max(0, at), start);
@@ -54,6 +54,7 @@ export function insertLightCue(
     id, kind: 'light', at: round(Math.max(0, at)), duration: Math.max(.1, opts.duration ?? 2),
     light: clampLight(light),
     easing: opts.easing ?? 'easeInOut', label: opts.label ?? 'Luz',
+    ...(opts.trackId ? { trackId: opts.trackId } : {}),
   };
   return { cues: [...cues, cue], id };
 }
@@ -482,9 +483,24 @@ export const TRACK_FILTER_OPTIONS: { value: TrackFilterGroup; label: string }[] 
   { value: 'acting', label: 'Actuación y diálogo' },
 ];
 
-export function matchesTrackFilter(rowId: string, filter: TrackFilter): boolean {
+export function matchesTrackFilter(
+  rowId: string,
+  filter: TrackFilter,
+  customTracks?: readonly CustomTrack[],
+): boolean {
   if (filter === 'all') return true;
   if (filter.startsWith('track:')) return rowId === filter.slice(6);
+  if (rowId.startsWith('custom:')) {
+    const tr = customTracks?.find(t => t.id === rowId.slice(7));
+    if (!tr) return false;
+    switch (filter) {
+      case 'camera': return tr.kind === 'camera';
+      case 'audio': return tr.kind === 'sound';
+      case 'light': return tr.kind === 'light';
+      case 'acting': return tr.kind === 'actor' || tr.kind === 'dialogue';
+      default: return true;
+    }
+  }
   switch (filter) {
     case 'camera': return rowId === 'camera' || rowId.startsWith('camera:');
     case 'audio': return rowId === 'sound' || rowId === 'gallop-audio';
@@ -494,7 +510,88 @@ export function matchesTrackFilter(rowId: string, filter: TrackFilter): boolean 
   }
 }
 
-export function filterTrackRows<T extends { id: string }>(rows: readonly T[], filter: TrackFilter): T[] {
-  const filtered = rows.filter(r => matchesTrackFilter(r.id, filter));
+export function filterTrackRows<T extends { id: string }>(
+  rows: readonly T[],
+  filter: TrackFilter,
+  customTracks?: readonly CustomTrack[],
+): T[] {
+  const filtered = rows.filter(r => matchesTrackFilter(r.id, filter, customTracks));
   return filtered.length ? filtered : [...rows];
+}
+
+// ——— Pistas personalizadas añadibles por el usuario ———
+
+export const CUSTOM_TRACK_KIND_OPTIONS: { kind: CustomTrackKind; label: string; hint: string }[] = [
+  { kind: 'sound', label: 'Sonido / Música', hint: 'Audio con forma de onda y curva de volumen' },
+  { kind: 'light', label: 'Luz / Atmósfera', hint: 'Transiciones de Sol, Luna y clima' },
+  { kind: 'camera', label: 'Cámara / Planos', hint: 'Encuadres y planos adicionales' },
+  { kind: 'dialogue', label: 'Diálogo / Voz', hint: 'Intervenciones y subtítulos paralelos' },
+  { kind: 'actor', label: 'Actuación', hint: 'Capa adicional de acciones de personaje' },
+];
+
+export function customTrackKindLabel(kind: CustomTrackKind): string {
+  switch (kind) {
+    case 'sound': return 'Sonido';
+    case 'light': return 'Luz';
+    case 'camera': return 'Cámara';
+    case 'dialogue': return 'Diálogo';
+    case 'actor': return 'Actuación';
+  }
+}
+
+export function suggestCustomTrackName(sequence: Pick<Sequence, 'customTracks'>, kind: CustomTrackKind, actorName?: string): string {
+  const existing = sequence.customTracks ?? [];
+  const sameKindCount = existing.filter(t => t.kind === kind).length;
+  const base = kind === 'actor' && actorName ? `${actorName} (capa)` : customTrackKindLabel(kind);
+  return `${base} ${sameKindCount + 2}`;
+}
+
+export function findCustomTrack(sequence: Pick<Sequence, 'customTracks'>, trackKey: string): CustomTrack | undefined {
+  if (!trackKey.startsWith('custom:')) return undefined;
+  const id = trackKey.slice(7);
+  return sequence.customTracks?.find(t => t.id === id);
+}
+
+export function addCustomTrack(
+  sequence: Sequence,
+  opts: { kind: CustomTrackKind; name?: string; actorId?: string; actorName?: string },
+  uid: () => string = () => `trk-${crypto.randomUUID().slice(0, 8)}`,
+): { sequence: Sequence; track: CustomTrack } {
+  const existing = sequence.customTracks ?? [];
+  if (existing.length >= 64) {
+    throw new Error('Se alcanzó el máximo de 64 pistas personalizadas en este momento.');
+  }
+  const cleanName = (opts.name ?? '').trim().slice(0, 180) || suggestCustomTrackName(sequence, opts.kind, opts.actorName);
+  const track: CustomTrack = {
+    id: uid(),
+    kind: opts.kind,
+    name: cleanName,
+    ...(opts.kind === 'actor' && opts.actorId ? { actorId: opts.actorId } : {}),
+  };
+  return {
+    track,
+    sequence: { ...sequence, customTracks: [...existing, track] },
+  };
+}
+
+export function renameCustomTrack(sequence: Sequence, trackId: string, name: string): Sequence {
+  const clean = name.trim().slice(0, 180);
+  if (!clean) return sequence;
+  const existing = sequence.customTracks ?? [];
+  if (!existing.some(t => t.id === trackId)) return sequence;
+  return {
+    ...sequence,
+    customTracks: existing.map(t => (t.id === trackId ? { ...t, name: clean } : t)),
+  };
+}
+
+export function removeCustomTrack(sequence: Sequence, trackId: string): { sequence: Sequence; removedCues: number } {
+  const existing = sequence.customTracks ?? [];
+  const nextTracks = existing.filter(t => t.id !== trackId);
+  const nextCues = sequence.cues.filter(c => c.trackId !== trackId);
+  const removedCues = sequence.cues.length - nextCues.length;
+  const nextSeq: Sequence = { ...sequence, cues: nextCues };
+  if (nextTracks.length) nextSeq.customTracks = nextTracks;
+  else delete nextSeq.customTracks;
+  return { sequence: nextSeq, removedCues };
 }

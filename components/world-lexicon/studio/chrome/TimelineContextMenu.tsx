@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { cueEnd, type Cue, type Sequence, type StudioScene } from '@/features/story-studio/model';
 import { momentEndTime, nextCueOnTrackAfter, type LoopCueMode } from '@/features/story-studio/timeline-ops';
-import type { TrackKey } from '@/features/story-studio/timing';
+import { cueTrack, type TrackKey } from '@/features/story-studio/timing';
 import styles from './TimelineContextMenu.module.css';
 
 export type TimelineMenuTarget =
@@ -41,6 +41,8 @@ export type TimelineContextMenuProps = {
   onUndo: () => void;
   onRedo: () => void;
   onOpenWorkshop?: (editor: 'body' | 'face', actorId?: string) => void;
+  onRequestRenameTrack?: (trackId: string) => void;
+  onDeleteTrack?: (trackId: string) => void;
 };
 
 const fmt = (s: number) => `${s.toFixed(2).replace('.', ',')} s`;
@@ -151,6 +153,8 @@ export function TimelineContextMenu({
   onUndo,
   onRedo,
   onOpenWorkshop,
+  onRequestRenameTrack,
+  onDeleteTrack,
 }: TimelineContextMenuProps) {
   const baseId = useId();
   const menuId = `timeline-ctx-${baseId}`;
@@ -688,26 +692,29 @@ export function TimelineContextMenu({
   };
 
   const renderTrackMenu = (track: TrackKey, trackLabel: string, clickTime: number): ReactNode => {
-    const trackCount = sequence.cues.filter(c => {
-      if (track === 'camera') return c.kind === 'camera' || c.kind === 'cameraSwitch';
-      if (track.startsWith('camera:')) return c.kind === 'cameraMove' && c.cameraId === track.slice(7);
-      if (track.startsWith('actor:')) return c.kind === 'actor' && c.actorId === track.slice(6);
-      return c.kind === track;
-    }).length;
+    const customTrack = track.startsWith('custom:')
+      ? sequence.customTracks?.find(t => t.id === track.slice(7))
+      : undefined;
+    const trackCount = sequence.cues.filter(c => cueTrack(c) === track).length;
 
-    const actorId = track.startsWith('actor:') ? track.slice(6) : null;
+    const actorId = track.startsWith('actor:')
+      ? track.slice(6)
+      : customTrack?.kind === 'actor'
+        ? customTrack.actorId ?? null
+        : null;
     const actorExists = actorId ? scene.actors.some(a => a.id === actorId) : false;
 
+    const effectiveKind = customTrack?.kind ?? (track.startsWith('camera:') ? 'cameraMove' : track.startsWith('actor:') ? 'actor' : track);
     const addLabel =
-      track === 'camera'
+      effectiveKind === 'camera'
         ? 'Capturar plano actual aquí'
-        : track.startsWith('camera:')
+        : effectiveKind === 'cameraMove'
           ? 'Añadir movimiento de cámara aquí'
-          : track.startsWith('actor:')
+          : effectiveKind === 'actor'
             ? 'Añadir actuación aquí'
-            : track === 'dialogue'
+            : effectiveKind === 'dialogue'
               ? 'Añadir intervención aquí'
-              : track === 'sound'
+              : effectiveKind === 'sound'
                 ? 'Añadir sonido…'
                 : 'Añadir transición de luz aquí';
 
@@ -791,6 +798,33 @@ export function TimelineContextMenu({
           <span className={styles.label}>Limpiar pista</span>
           <span className={styles.hint} aria-hidden="true">{trackCount}</span>
         </button>
+
+        {customTrack && (
+          <>
+            <hr />
+            {onRequestRenameTrack && (
+              <button
+                type="button"
+                disabled={student}
+                onClick={() => run(() => onRequestRenameTrack(customTrack.id))}
+              >
+                <MenuIcon name="duration" />
+                <span className={styles.label}>Renombrar pista…</span>
+              </button>
+            )}
+            {onDeleteTrack && (
+              <button
+                type="button"
+                className={styles.danger}
+                disabled={student}
+                onClick={() => run(() => onDeleteTrack(customTrack.id))}
+              >
+                <MenuIcon name="trash" />
+                <span className={styles.label}>Eliminar pista</span>
+              </button>
+            )}
+          </>
+        )}
       </>
     );
   };

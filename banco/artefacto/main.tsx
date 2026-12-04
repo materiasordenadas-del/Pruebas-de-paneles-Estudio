@@ -41,9 +41,21 @@ function abrir(): HistoriaAbierta {
 // Lo que hace WorkspaceManager en el Estudio: anchos de los paneles y el motor siguiendo el hueco del visor.
 function presentacion(p: WorkspaceHistoriaPresentation) {
   const left = $('.workspace-manager-module__ju8GzG__leftDock'), right = $('.workspace-manager-module__ju8GzG__rightDock'), bottom = $('[data-artefacto=dock-alto]');
-  left.style.width = (p.leftCollapsed ? 56 : p.leftWidth + 56) + 'px';
-  right.style.width = (p.rightCollapsed ? 0 : p.rightWidth) + 'px';
-  bottom.style.height = p.bottomHeight + 'px';
+  if (p.focusMode) {
+    left.style.width = '0px';
+    right.style.width = '0px';
+    bottom.style.height = '0px';
+    left.style.overflow = 'hidden';
+    right.style.overflow = 'hidden';
+    bottom.style.overflow = 'hidden';
+  } else {
+    left.style.width = (p.leftCollapsed ? 56 : p.leftWidth + 56) + 'px';
+    right.style.width = (p.rightCollapsed ? 0 : p.rightWidth) + 'px';
+    bottom.style.height = p.bottomHeight + 'px';
+    left.style.overflow = '';
+    right.style.overflow = '';
+    bottom.style.overflow = '';
+  }
 }
 const TRANSPARENTE = 'engine-stage-module__Ok3nGW__transparent';
 function motorSigueAlVisor() {

@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  detectWorkspacePreset,
+  getWorkspacePreset,
+  type WorkspacePresetId,
+} from '@/features/story-studio/studio-workspace';
 import type { EngineHost } from '../../EngineStage';
 import {
   DEFAULT_WORKSHOP_INSETS,
@@ -204,11 +209,26 @@ export function useStudioLayout(
     updateStudioLayout(d);
   }, [updateStudioLayout]);
 
+  const activePreset = detectWorkspacePreset(studioLayout);
+  const applyPreset = useCallback(
+    (presetId: WorkspacePresetId) => {
+      const preset = getWorkspacePreset(presetId);
+      if (!preset.layout.dockCollapsed) {
+        setDockSize(preset.layout.dockHeight, true);
+      }
+      updateStudioLayout(preset.layout);
+      return preset;
+    },
+    [updateStudioLayout],
+  );
+
   const effectiveDockHeight = studioLayout.dockCollapsed ? STUDIO_DOCK_MIN : studioLayout.dockHeight;
 
   return {
     studioLayout,
     updateStudioLayout,
+    activePreset,
+    applyPreset,
     focusMode,
     setFocusMode,
     showTime,

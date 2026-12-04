@@ -8,6 +8,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { sampleSequence } from '@/features/story-studio/director';
 import type { SceneLight } from '@/features/story-studio/light';
 import { sequenceList, type Cue, type Vec3 } from '@/features/story-studio/model';
+import { placeActor } from '@/features/story-studio/mount';
+import type { GizmoSpace, GizmoTool, QuickCameraView } from '@/features/story-studio/studio-workspace';
+import type { RenderStatsSnapshot } from '@/components/world-lexicon/studio/chrome/ViewportGuidesOverlay';
 import { cloneProjectPreservingRecordings } from '@/components/world-lexicon/studio/project-clone';
 import { uid } from '@/components/world-lexicon/studio/studio-constants';
 import { useArtifactAudio } from '../audio';
@@ -38,7 +41,9 @@ export function useStudioEngineBridge(p: any) {
     editLife,
     onOpenRightPanel,
     selectedCameraId,
+    selectedActorId,
     onSelectCameraFromViewport,
+    onSelectActorFromViewport,
     onCameraContextMenuFromViewport,
   } = p;
 
@@ -48,6 +53,12 @@ export function useStudioEngineBridge(p: any) {
   const [studentInset, setStudentInset] = useState(true);
   const [pilotCamera, setPilotCamera] = useState<string | null>(null);
   const [safeZones, setSafeZones] = useState(false);
+  const [gizmoTool, setGizmoToolState] = useState<GizmoTool>('select');
+  const [gizmoSpace, setGizmoSpaceState] = useState<GizmoSpace>('world');
+  const [snapEnabled, setSnapEnabledState] = useState(false);
+  const [gridVisible, setGridVisibleState] = useState(false);
+  const [statsEnabled, setStatsEnabledState] = useState(false);
+  const [renderStats, setRenderStats] = useState<RenderStatsSnapshot | null>(null);
   const [cameraAuditing] = useState(false);
   const [cameraAuditNote, setCameraAuditNote] = useState<string | null>(null);
   const [picking, setPicking] = useState<{ requestId: string; message: string } | null>(null);
@@ -66,6 +77,8 @@ export function useStudioEngineBridge(p: any) {
   setStatusRef.current = setStatus;
   const onSelectCameraRef = useRef(onSelectCameraFromViewport);
   onSelectCameraRef.current = onSelectCameraFromViewport;
+  const onSelectActorRef = useRef(onSelectActorFromViewport);
+  onSelectActorRef.current = onSelectActorFromViewport;
   const onCameraContextMenuRef = useRef(onCameraContextMenuFromViewport);
   onCameraContextMenuRef.current = onCameraContextMenuFromViewport;
   const onOpenRightPanelRef = useRef(onOpenRightPanel);
@@ -125,6 +138,21 @@ export function useStudioEngineBridge(p: any) {
           setCameraGizmo(null);
         }
       },
+      onActorSelect: actorId => {
+        onSelectActorRef.current?.(actorId);
+        onOpenRightPanelRef.current?.();
+      },
+      onActorTransformCommit: (actorId, position, rotation) => {
+        editRef.current((copy: any) => {
+          const s = copy.scenes.find((x: any) => x.id === sceneIdRef.current);
+          if (!s) return;
+          placeActor(s.actors, actorId, { position, rotation });
+        });
+        setStatusRef.current('Transformación 3D del personaje actualizada.');
+      },
+      onRenderStats: stats => {
+        setRenderStats(stats);
+      },
     });
     setCharacters([
       { id: 'don-quijote', label: 'Don Quijote' },
@@ -164,6 +192,19 @@ export function useStudioEngineBridge(p: any) {
     entorno.visor?.setSelectedCameraId(selectedCameraId ?? null);
   }, [selectedCameraId]);
 
+  useEffect(() => {
+    entorno.visor?.setSelectedActorId(selectedActorId ?? null);
+  }, [selectedActorId]);
+
+  useEffect(() => {
+    entorno.visor?.setGridVisible(gridVisible);
+  }, [gridVisible]);
+
+  useEffect(() => {
+    entorno.visor?.setStatsEnabled(statsEnabled);
+    if (!statsEnabled) setRenderStats(null);
+  }, [statsEnabled]);
+
   useArtifactAudio(sequence, playback.time, playback.state === 'playing');
 
   // Atajos G / R / Escape para el manipulador 3D y pilotaje
@@ -194,7 +235,64 @@ export function useStudioEngineBridge(p: any) {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [cameraGizmo, pilotCamera, setStatus]);
 
+  const setGizmoTool = useCallback((tool: GizmoTool) => {
+    setGizmoToolState(tool);
+    entorno.visor?.setGizmoTool(tool);
+  }, []);
+
+  const setGizmoSpace = useCallback((space: GizmoSpace) => {
+    setGizmoSpaceState(space);
+    entorno.visor?.setGizmoSpace(space);
+  }, []);
+
+  const setSnapEnabled = useCallback((enabled: boolean) => {
+    setSnapEnabledState(enabled);
+    entorno.visor?.setSnapEnabled(enabled);
+  }, []);
+
+  const setGridVisible = useCallback((visible: boolean) => {
+    setGridVisibleState(visible);
+  }, []);
+
+  const setStatsEnabled = useCallback((enabled: boolean) => {
+    setStatsEnabledState(enabled);
+  }, []);
+
+  const setQuickView = useCallback(
+    (view: QuickCameraView) => {
+      setPilotCamera(null);
+      setCameraView('free');
+      entorno.visor?.setQuickView(view);
+      const labels: Record<QuickCameraView, string> = {
+        perspective: 'Perspectiva',
+        top: 'Vista superior',
+        front: 'Vista frontal',
+        side: 'Vista lateral',
+      };
+      setStatus(`Encuadre libre: ${labels[view]}.`);
+    },
+    [setStatus],
+  );
+
+  const frameSelected = useCallback(() => {
+    setPilotCamera(null);
+    setCameraView('free');
+    entorno.visor?.frameSelected();
+    setStatus('Encuadre enfocado sobre la selección.');
+  }, [setStatus]);
+
+  const focusCameraById = useCallback(
+    (cameraId: string) => {
+      setPilotCamera(null);
+      setCameraView('free');
+      entorno.visor?.focusCameraById(cameraId);
+      setStatus('Vista libre enfocada sobre la cámara seleccionada.');
+    },
+    [setStatus],
+  );
+
   const setCameraGizmoMode = useCallback((mode: 'translate' | 'rotate') => {
+    setGizmoToolState(mode);
     entorno.visor?.setGizmoMode(mode);
   }, []);
 
@@ -206,6 +304,7 @@ export function useStudioEngineBridge(p: any) {
   const selectCameraGizmo = useCallback((cameraId: string, mode: 'translate' | 'rotate' = 'translate', index = -1) => {
     setPilotCamera(null);
     setCameraView('free');
+    setGizmoToolState(mode);
     entorno.visor?.setFree(true);
     entorno.visor?.selectGizmo(cameraId, index, mode);
   }, []);
@@ -424,6 +523,20 @@ export function useStudioEngineBridge(p: any) {
     setCameraGizmoMode,
     clearCameraGizmo,
     selectCameraGizmo,
+    gizmoTool,
+    setGizmoTool,
+    gizmoSpace,
+    setGizmoSpace,
+    snapEnabled,
+    setSnapEnabled,
+    gridVisible,
+    setGridVisible,
+    statsEnabled,
+    setStatsEnabled,
+    renderStats,
+    setQuickView,
+    frameSelected,
+    focusCameraById,
     previewLight,
     cueStart,
     cueRoute,

@@ -7,6 +7,7 @@ import type { Actor, Cue, Sequence, StudioProject, StudioScene, StudioSource } f
 import type { PointerSplitEvent } from '../hooks/useStudioLayout';
 import { StudioIcon, buttonIcon } from '../StudioIcon';
 import { actionNames, kindNames, uid, type LibraryTab, type RailPanel, type StudioTab } from '../studio-constants';
+import { SceneOutliner } from './SceneOutliner';
 import styles from './StudioLeftDock.module.css';
 
 export type StudioLeftDockProps = {
@@ -62,6 +63,22 @@ export type StudioLeftDockProps = {
   onOpenScript: () => void;
   onImportVoice: (file: File) => void;
   onBindVoiceAsset: (asset: StudioAudioAsset) => void;
+  // Jerarquía de escena (Outliner)
+  sequence: Sequence;
+  ready: boolean;
+  selectedActorId: string | null;
+  selectedCameraId: string | null;
+  selectedCueId: string | null;
+  activeCameraId?: string | null;
+  pilotCameraId?: string | null;
+  onOutlinerSelectActor: (actorId: string) => void;
+  onOutlinerFocusActor: (actorId: string) => void;
+  onOutlinerSelectCamera: (cameraId: string) => void;
+  onOutlinerFocusCamera: (cameraId: string) => void;
+  onOutlinerPilotCamera: (cameraId: string | null) => void;
+  onOutlinerSelectLighting: () => void;
+  onOutlinerSelectClip: (cueId: string) => void;
+  onOutlinerAddCamera: () => void;
 };
 
 /**
@@ -120,12 +137,28 @@ export function StudioLeftDock({
   onOpenScript,
   onImportVoice,
   onBindVoiceAsset,
+  sequence,
+  ready,
+  selectedActorId,
+  selectedCameraId,
+  selectedCueId,
+  activeCameraId,
+  pilotCameraId,
+  onOutlinerSelectActor,
+  onOutlinerFocusActor,
+  onOutlinerSelectCamera,
+  onOutlinerFocusCamera,
+  onOutlinerPilotCamera,
+  onOutlinerSelectLighting,
+  onOutlinerSelectClip,
+  onOutlinerAddCamera,
 }: StudioLeftDockProps) {
   return (
     <>
       <nav className={styles.rail} data-studio-role="rail" aria-label="Paneles del Estudio">
         {(
           [
+            ['scene', 'Escena', 'hierarchy'],
             ['story', 'Historia', 'flow'],
             ['resources', 'Recursos', 'build'],
             ['actions', 'Acciones', 'plus'],
@@ -150,7 +183,43 @@ export function StudioLeftDock({
         ))}
       </nav>
 
-      <aside className={styles.leftDock} data-studio-role="left" aria-label="Historia y recursos" aria-hidden={leftCollapsed || undefined}>
+      <aside className={styles.leftDock} data-studio-role="left" aria-label="Jerarquía, historia y recursos" aria-hidden={leftCollapsed || undefined}>
+        {railPanel === 'scene' && (
+          <section className={`${styles.panel} ${styles.storyPanel}`}>
+            <div className={styles.panelHeading}>
+              <h2>Escena</h2>
+              <button aria-label="Ocultar panel izquierdo" title="Ocultar panel izquierdo" onClick={() => onSetLeftCollapsed(true)}>
+                «
+              </button>
+            </div>
+            <SceneOutliner
+              scene={scene}
+              sequence={sequence}
+              sentences={source.sentences}
+              selectedActorId={selectedActorId}
+              selectedCameraId={selectedCameraId}
+              selectedCueId={selectedCueId}
+              activeCameraId={activeCameraId}
+              pilotCameraId={pilotCameraId}
+              student={student}
+              ready={ready}
+              onSelectActor={onOutlinerSelectActor}
+              onFocusActor={onOutlinerFocusActor}
+              onSelectCamera={onOutlinerSelectCamera}
+              onFocusCamera={onOutlinerFocusCamera}
+              onPilotCamera={onOutlinerPilotCamera}
+              onSelectLighting={onOutlinerSelectLighting}
+              onSelectClip={onOutlinerSelectClip}
+              onAddActorClick={() => {
+                setLibrary('characters');
+                setRailPanel('resources');
+                onSetLeftCollapsed(false);
+              }}
+              onAddCameraClick={onOutlinerAddCamera}
+            />
+          </section>
+        )}
+
         {railPanel === 'story' && (
           <section className={`${styles.panel} ${styles.storyPanel}`}>
             <div className={styles.panelHeading}>

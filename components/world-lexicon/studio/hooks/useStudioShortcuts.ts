@@ -3,6 +3,7 @@
 import { useEffect, type MutableRefObject } from 'react';
 import type { StudioDirector } from '@/features/story-studio/director';
 import type { Cue, Sequence, StudioScene } from '@/features/story-studio/model';
+import type { GizmoTool } from '@/features/story-studio/studio-workspace';
 
 export type UseStudioShortcutsParams = {
   keyHandler: MutableRefObject<(e: KeyboardEvent) => void>;
@@ -10,6 +11,7 @@ export type UseStudioShortcutsParams = {
   student: boolean;
   disabled: boolean;
   workshopOpen?: boolean;
+  pilotActive?: boolean;
   explicitCue: Cue | null;
   ready: boolean;
   picking: boolean;
@@ -35,6 +37,10 @@ export type UseStudioShortcutsParams = {
   cancelPick: () => void;
   setSelectedCueId: (id: string | null) => void;
   setShortcutsOpen: (open: boolean) => void;
+  onToggleCommandPalette?: () => void;
+  onSetGizmoTool?: (tool: GizmoTool) => void;
+  onToggleGizmoSpace?: () => void;
+  onFrameSelected?: () => void;
 };
 
 /** Atajos globales de teclado del Estudio (Ctrl+S/O/Z/Y/D, Espacio, Supr, flechas y Esc). */
@@ -44,6 +50,7 @@ export function useStudioShortcuts({
   student,
   disabled,
   workshopOpen = false,
+  pilotActive = false,
   explicitCue,
   ready,
   picking,
@@ -69,6 +76,10 @@ export function useStudioShortcuts({
   cancelPick,
   setSelectedCueId,
   setShortcutsOpen,
+  onToggleCommandPalette,
+  onSetGizmoTool,
+  onToggleGizmoSpace,
+  onFrameSelected,
 }: UseStudioShortcutsParams) {
   useEffect(() => {
     const listener = (e: KeyboardEvent) => keyHandler.current(e);
@@ -91,6 +102,11 @@ export function useStudioShortcuts({
         return;
       }
       if (workshopOpen) return;
+      if (mod && key === 'k' && onToggleCommandPalette) {
+        e.preventDefault();
+        onToggleCommandPalette();
+        return;
+      }
       if (mod && key === 'o') {
         e.preventDefault();
         void closeToMenu();
@@ -129,6 +145,33 @@ export function useStudioShortcuts({
         return;
       }
       if (mod || e.altKey) return;
+      if (!pilotActive && onSetGizmoTool) {
+        if (key === 'q') {
+          e.preventDefault();
+          onSetGizmoTool('select');
+          return;
+        }
+        if (key === 'w') {
+          e.preventDefault();
+          onSetGizmoTool('translate');
+          return;
+        }
+        if (key === 'e') {
+          e.preventDefault();
+          onSetGizmoTool('rotate');
+          return;
+        }
+      }
+      if (!pilotActive && key === 'f' && onFrameSelected) {
+        e.preventDefault();
+        onFrameSelected();
+        return;
+      }
+      if (!pilotActive && key === 'x' && onToggleGizmoSpace) {
+        e.preventDefault();
+        onToggleGizmoSpace();
+        return;
+      }
       if (e.key === ' ') {
         e.preventDefault();
         if (ready) setPlayback(playbackState === 'playing' ? director.current.pause() : director.current.play());

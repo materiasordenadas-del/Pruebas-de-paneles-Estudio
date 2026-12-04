@@ -4,6 +4,7 @@ import type { Cue, Sequence, Shot, StudioProject, StudioScene, Vec3 } from '@/fe
 import { SPEED_PRESETS } from '@/features/story-studio/secuencia-pro';
 import { StudioCameraProperties } from '../../StudioCameraProperties';
 import { CameraCueInspector, StudioCameraRigs } from '../../StudioCameraRigs';
+import { InspectorSection, InspectorSubgroup } from '../controls/InspectorSection';
 import type { PickHandler } from '../hooks/useStudioEngineBridge';
 import styles from './CameraPanel.module.css';
 
@@ -37,9 +38,10 @@ export type CameraPanelProps = {
   selectedCameraId?: string | null;
   onSelectCameraId?: (id: string | null) => void;
   onCameraGizmo?: (cameraId: string, mode: 'translate' | 'rotate') => void;
+  searchQuery?: string;
 };
 
-/** Inspector de cámara: plano inicial/animado, clip de cámara seleccionado, permiso de mirar alrededor y cámaras con nombre. */
+/** Inspector modular de cámara: clip seleccionado, plano/lente y cámaras/rigs de la escena. */
 export function CameraPanel({
   project,
   scene,
@@ -70,103 +72,140 @@ export function CameraPanel({
   selectedCameraId,
   onSelectCameraId,
   onCameraGizmo,
+  searchQuery = '',
 }: CameraPanelProps) {
+  const activeShot = selectedCue?.kind === 'camera' ? selectedCue.shot : scene.shot;
+  const cameraCount = (scene.cameras ?? []).length;
+
   return (
     <>
-      <h3>Dirección de cámara</h3>
       {(selectedCue?.kind === 'cameraSwitch' || selectedCue?.kind === 'cameraMove') && (
-        <div data-inspector-section="camera-cue" style={{ padding: '8px 0 12px', borderBottom: '1px solid var(--line)', marginBottom: 10 }}>
-          <h4 style={{ marginTop: 0, paddingTop: 0, borderTop: 0 }}>
-            Clip seleccionado · {selectedCue.duration.toFixed(2)} s
-          </h4>
-          <CameraCueInspector scene={scene} cue={selectedCue} editCue={editCue} />
-          <label>
-            Velocidad del clip
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
-              {SPEED_PRESETS.map(mult => (
-                <button
-                  key={mult}
-                  type="button"
-                  style={{ minHeight: 28, padding: '0 9px', fontSize: 12, fontVariantNumeric: 'tabular-nums' }}
-                  onClick={() =>
-                    editCue(c => {
-                      const nextDur = Math.max(0.05, Math.round((c.duration / mult) * 100) / 100);
-                      c.duration = nextDur;
-                      if (c.kind === 'cameraSwitch' && c.transition.kind === 'blend') {
-                        c.transition.duration = Math.max(0.05, Math.min(nextDur, Math.round((c.transition.duration / mult) * 100) / 100));
-                      }
-                    })
-                  }
-                >
-                  {mult}×
-                </button>
-              ))}
-            </div>
-          </label>
-        </div>
-      )}
-      <label>
-        Plano que editas
-        <select
-          aria-label="Plano que editas"
-          value={selectedCue?.kind === 'camera' ? selectedCue.id : 'scene'}
-          onChange={e => setSelectedCueId(e.target.value === 'scene' ? null : e.target.value)}
+        <InspectorSection
+          id="camera-clip"
+          title="Clip de Cámara"
+          meta={`${selectedCue.duration.toFixed(2)} s`}
+          defaultOpen
+          dataSection="camera-cue"
+          searchQuery={searchQuery}
+          keywords="clip velocidad transicion corte mezcla movimiento"
         >
-          <option value="scene">Cámara inicial de la escena</option>
-          {sequence.cues
-            .filter(c => c.kind === 'camera')
-            .map(c => (
-              <option key={c.id} value={c.id}>
-                {c.label} · {c.at.toFixed(1)} s
-              </option>
-            ))}
-        </select>
-      </label>
-      <button className={styles.wideButton} disabled={!ready} onClick={addCameraKey}>
-        ＋ Plano en {playbackTime.toFixed(1)} s
-      </button>
-      <StudioCameraProperties
-        shot={selectedCue?.kind === 'camera' ? selectedCue.shot : scene.shot}
-        animated={selectedCue?.kind === 'camera'}
-        onChange={shot => {
-          if (selectedCue?.kind === 'camera') {
-            editCue(c => {
-              if (c.kind === 'camera') c.shot = shot;
-            });
-          } else {
-            edit(copy => {
-              copy.scenes.find(s => s.id === scene.id)!.shot = shot;
-            });
-          }
-        }}
-        onCapture={() =>
-          captureCamera(({ shot }) => {
+          <InspectorSubgroup title="Configuración del clip">
+            <CameraCueInspector scene={scene} cue={selectedCue} editCue={editCue} />
+          </InspectorSubgroup>
+          <InspectorSubgroup title="Ritmo y velocidad">
+            <label>
+              Velocidad del clip
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 6 }}>
+                {SPEED_PRESETS.map(mult => (
+                  <button
+                    key={mult}
+                    type="button"
+                    style={{ minHeight: 28, padding: '0 9px', fontSize: 12, fontVariantNumeric: 'tabular-nums' }}
+                    onClick={() =>
+                      editCue(c => {
+                        const nextDur = Math.max(0.05, Math.round((c.duration / mult) * 100) / 100);
+                        c.duration = nextDur;
+                        if (c.kind === 'cameraSwitch' && c.transition.kind === 'blend') {
+                          c.transition.duration = Math.max(0.05, Math.min(nextDur, Math.round((c.transition.duration / mult) * 100) / 100));
+                        }
+                      })
+                    }
+                  >
+                    {mult}×
+                  </button>
+                ))}
+              </div>
+            </label>
+          </InspectorSubgroup>
+        </InspectorSection>
+      )}
+
+      <InspectorSection
+        id="camera-shot"
+        title="Plano Activo y Lente"
+        meta={`${activeShot.fov.toFixed(0)}°`}
+        defaultOpen
+        searchQuery={searchQuery}
+        keywords="plano lente fov posicion objetivo mirar estudiante"
+      >
+        <InspectorSubgroup title="Selección de plano">
+          <label>
+            Plano que editas
+            <select
+              aria-label="Plano que editas"
+              value={selectedCue?.kind === 'camera' ? selectedCue.id : 'scene'}
+              onChange={e => setSelectedCueId(e.target.value === 'scene' ? null : e.target.value)}
+            >
+              <option value="scene">Cámara inicial de la escena</option>
+              {sequence.cues
+                .filter(c => c.kind === 'camera')
+                .map(c => (
+                  <option key={c.id} value={c.id}>
+                    {c.label} · {c.at.toFixed(1)} s
+                  </option>
+                ))}
+            </select>
+          </label>
+          <button className={styles.wideButton} disabled={!ready} onClick={addCameraKey}>
+            ＋ Plano en {playbackTime.toFixed(1)} s
+          </button>
+        </InspectorSubgroup>
+
+        <StudioCameraProperties
+          shot={activeShot}
+          animated={selectedCue?.kind === 'camera'}
+          onChange={shot => {
             if (selectedCue?.kind === 'camera') {
               editCue(c => {
-                if (c.kind === 'camera') c.shot = { ...shot, transition: c.shot.transition, easing: c.shot.easing };
+                if (c.kind === 'camera') c.shot = shot;
               });
             } else {
               edit(copy => {
                 copy.scenes.find(s => s.id === scene.id)!.shot = shot;
               });
             }
-          })
-        }
-      />
-      <label className={styles.check}>
-        <input
-          type="checkbox"
-          checked={project.navigation.allowLook}
-          onChange={e =>
-            edit(copy => {
-              copy.navigation.allowLook = e.target.checked;
+          }}
+          onCapture={() =>
+            captureCamera(({ shot }) => {
+              if (selectedCue?.kind === 'camera') {
+                editCue(c => {
+                  if (c.kind === 'camera') c.shot = { ...shot, transition: c.shot.transition, easing: c.shot.easing };
+                });
+              } else {
+                edit(copy => {
+                  copy.scenes.find(s => s.id === scene.id)!.shot = shot;
+                });
+              }
             })
           }
         />
-        El estudiante puede mirar alrededor
-      </label>
+
+        <InspectorSubgroup title="Navegación del estudiante">
+          <label className={styles.check}>
+            <input
+              type="checkbox"
+              checked={project.navigation.allowLook}
+              onChange={e =>
+                edit(copy => {
+                  copy.navigation.allowLook = e.target.checked;
+                })
+              }
+            />
+            El estudiante puede mirar alrededor
+          </label>
+        </InspectorSubgroup>
+      </InspectorSection>
+
       {!student && (
-        <div data-inspector-section="camera-rigs">
+        <InspectorSection
+          id="camera-rigs"
+          title="Cámaras y Rigs"
+          meta={`${cameraCount}`}
+          defaultOpen
+          dataSection="camera-rigs"
+          searchQuery={searchQuery}
+          keywords="camaras rigs grua travelling pilotar auditar autodireccion"
+        >
           <StudioCameraRigs
             project={project}
             scene={scene}
@@ -209,7 +248,7 @@ export function CameraPanel({
             onSelectCameraId={onSelectCameraId}
             onCameraGizmo={onCameraGizmo}
           />
-        </div>
+        </InspectorSection>
       )}
     </>
   );

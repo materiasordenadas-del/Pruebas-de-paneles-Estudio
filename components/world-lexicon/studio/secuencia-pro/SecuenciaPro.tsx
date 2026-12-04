@@ -13,16 +13,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Timeline, type TimelineState } from '@xzdarcy/react-timeline-editor';
 import type { TimelineRow } from '@xzdarcy/timeline-engine';
 import '@xzdarcy/react-timeline-editor/dist/react-timeline-editor.css';
-import { cueEnd, type Cue } from '@/features/story-studio/model';
+import { cueEnd, type Cue, type CustomTrackKind } from '@/features/story-studio/model';
 import { cueTrack, snapCue } from '@/features/story-studio/editing';
 import { DEFAULT_LIGHT, LIGHT_PRESETS, type SceneLight } from '@/features/story-studio/light';
 import type { CameraEasing } from '@/features/story-studio/motion-easing';
 import {
+  CUSTOM_TRACK_KIND_OPTIONS,
   SPEED_PRESETS,
   TRACK_FILTER_OPTIONS,
+  customTrackKindLabel,
   fadeGallop,
   fadeSoundEnvelope,
   filterTrackRows,
+  findCustomTrack,
   flatGallop,
   flatSoundEnvelope,
   gainGallop,
@@ -39,6 +42,7 @@ import {
   setSoundEnvelope,
   setSoundVolume,
   soundEnvelopePoints,
+  suggestCustomTrackName,
   type TrackFilter,
 } from '@/features/story-studio/secuencia-pro';
 import type { TrackKey } from '@/features/story-studio/timing';
@@ -95,8 +99,64 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
   const [activeTrack, setActiveTrack] = useState<string | null>(null);
   const [menuTarget, setMenuTarget] = useState<TimelineMenuTarget | null>(null);
   const [lane, setLane] = useState<LaneTarget | null>(null);
+  const [addTrackPos, setAddTrackPos] = useState<{ left: number; bottom: number } | null>(null);
+  const [newTrackKind, setNewTrackKind] = useState<CustomTrackKind>('sound');
+  const [newTrackName, setNewTrackName] = useState('');
+  const [newTrackActorId, setNewTrackActorId] = useState('');
+  const [renamingTrackId, setRenamingTrackId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const addTrackPopRef = useRef<HTMLFormElement>(null);
   const editable = !actions?.student;
   const start: SceneLight = scene.light ?? DEFAULT_LIGHT;
+
+  // Cerrar el popover de «Nueva pista» con Escape o clic fuera
+  useEffect(() => {
+    if (!addTrackPos) return;
+    const onDown = (e: PointerEvent) => {
+      if (addTrackPopRef.current && !addTrackPopRef.current.contains(e.target as Node)) {
+        setAddTrackPos(null);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setAddTrackPos(null);
+      }
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('pointerdown', onDown, true);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [addTrackPos]);
+
+  const openAddTrackPopover = (anchor: HTMLElement) => {
+    if (!editable || !actions?.onAddTrack) return;
+    const rect = anchor.getBoundingClientRect();
+    const width = 316;
+    const left = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
+    const bottom = Math.max(8, window.innerHeight - rect.top + 6);
+    setNewTrackKind('sound');
+    setNewTrackName('');
+    setNewTrackActorId(scene.actors[0]?.id ?? '');
+    setAddTrackPos({ left, bottom });
+  };
+
+  const startRenameTrack = (trackId: string) => {
+    const tr = sequence.customTracks?.find(t => t.id === trackId);
+    if (!tr || !editable) return;
+    setRenamingTrackId(trackId);
+    setRenameDraft(tr.name);
+  };
+
+  const commitRenameTrack = () => {
+    if (renamingTrackId && renameDraft.trim() && actions?.onRenameTrack) {
+      actions.onRenameTrack(renamingTrackId, renameDraft.trim());
+    }
+    setRenamingTrackId(null);
+    setRenameDraft('');
+  };
 
   useEffect(() => {
     ref.current?.setTime(time);
@@ -118,6 +178,17 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
   const moving = (scene.cameras ?? []).filter(
     c => c.body.kind === 'path' || c.body.kind === 'orbit' || sequence.cues.some(q => q.kind === 'cameraMove' && q.cameraId === c.id),
   );
+  const customTracks = sequence.customTracks ?? [];
+  const rowHeightFor = (id: string) => {
+    if (HEIGHTS[id]) return HEIGHTS[id];
+    if (id.startsWith('custom:')) {
+      const custom = findCustomTrack(sequence, id);
+      if (custom?.kind === 'light') return HEIGHTS.light;
+      if (custom?.kind === 'sound') return HEIGHTS.sound;
+    }
+    return ROW;
+  };
+
   const keys: TrackKey[] = [
     'camera',
     ...moving.map(c => `camera:${c.id}` as TrackKey),
@@ -125,11 +196,12 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
     'dialogue',
     'sound',
     'light',
+    ...customTracks.map(t => `custom:${t.id}` as TrackKey),
   ];
 
   const allRows: TimelineRow[] = keys.map(id => ({
     id,
-    rowHeight: HEIGHTS[id] ?? ROW,
+    rowHeight: rowHeightFor(id),
     actions: sequence.cues
       .filter(c => cueTrack(c) === id)
       .map(c => ({ id: c.id, start: c.at, end: cueEnd(c), effectId: c.kind, selected: c.id === selectedId })),
@@ -172,18 +244,23 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
     return trackFilter;
   }, [trackFilter, allRows]);
 
-  const rows = useMemo(() => filterTrackRows(allRows, effectiveFilter), [allRows, effectiveFilter]);
+  const rows = useMemo(
+    () => filterTrackRows(allRows, effectiveFilter, customTracks),
+    [allRows, effectiveFilter, customTracks],
+  );
 
   const trackLabel = useCallback(
     (k: string) =>
       k === GALLOP_ROW
         ? 'Galope · audio'
-        : k.startsWith('actor:')
-          ? scene.actors.find(a => a.id === k.slice(6))?.name ?? 'Personaje'
-          : k.startsWith('camera:')
-            ? `↳ ${scene.cameras?.find(c => c.id === k.slice(7))?.name ?? 'Cámara'}`
-            : names[k as keyof typeof names] ?? k,
-    [scene.actors, scene.cameras],
+        : k.startsWith('custom:')
+          ? customTracks.find(t => t.id === k.slice(7))?.name ?? 'Pista personalizada'
+          : k.startsWith('actor:')
+            ? scene.actors.find(a => a.id === k.slice(6))?.name ?? 'Personaje'
+            : k.startsWith('camera:')
+              ? `↳ ${scene.cameras?.find(c => c.id === k.slice(7))?.name ?? 'Cámara'}`
+              : names[k as keyof typeof names] ?? k,
+    [customTracks, scene.actors, scene.cameras],
   );
 
   const cueLabel = useCallback(
@@ -278,8 +355,20 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
 
   const laneItems = (t: LaneTarget): { title: string; items: LaneMenuItem[] } => {
     const cue = t.cueId ? sequence.cues.find(c => c.id === t.cueId) : undefined;
+    const customTarget = t.trackKey ? findCustomTrack(sequence, t.trackKey) : undefined;
+    const customTrackActions: LaneMenuItem[] = customTarget
+      ? [
+          { kind: 'separator' },
+          { kind: 'item', label: 'Renombrar pista…', onSelect: () => startRenameTrack(customTarget.id) },
+          ...(actions?.onDeleteTrack
+            ? [{ kind: 'item' as const, label: 'Eliminar pista', danger: true, onSelect: () => actions.onDeleteTrack!(customTarget.id) }]
+            : []),
+        ]
+      : [];
+
     const more: LaneMenuItem[] = actions
       ? [
+          ...customTrackActions,
           { kind: 'separator' },
           cue
             ? { kind: 'item', label: 'Más opciones del clip…', hint: 'copiar, dividir, bucle…', onSelect: () => openClipMenu(cue, t.x, t.y, t.time) }
@@ -291,13 +380,14 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
         ]
       : [];
 
+    const lightTrackId = customTarget?.kind === 'light' ? customTarget.id : undefined;
     const presetAt = (at: number, duration: number): LaneMenuItem[] =>
       Object.values(LIGHT_PRESETS).map(p => ({
         kind: 'item',
         label: p.label,
         hint: `${duration} s`,
         onSelect: () => {
-          const r = insertLightCue(sequence.cues, start, at, { light: p.light, label: p.label, duration });
+          const r = insertLightCue(sequence.cues, start, at, { light: p.light, label: p.label, duration, trackId: lightTrackId });
           edit(r.cues);
           onSelect(r.id);
         },
@@ -511,14 +601,14 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
 
     if (t.track === 'light') {
       return {
-        title: `Luz · ${t.time.toFixed(2)} s`,
+        title: `${customTarget ? customTarget.name : 'Luz'} · ${t.time.toFixed(2)} s`,
         items: [
           {
             kind: 'item',
             label: 'Añadir clave aquí',
             hint: 'mantiene la luz; luego arrastra',
             onSelect: () => {
-              const r = insertLightCue(sequence.cues, start, t.time);
+              const r = insertLightCue(sequence.cues, start, t.time, { trackId: lightTrackId });
               edit(r.cues);
               onSelect(r.id);
             },
@@ -528,7 +618,7 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
             label: 'Amanecer lento',
             hint: '8 s → Día',
             onSelect: () => {
-              const r = insertLightCue(sequence.cues, start, t.time, { light: LIGHT_PRESETS.dia.light, label: 'Amanecer', duration: 8 });
+              const r = insertLightCue(sequence.cues, start, t.time, { light: LIGHT_PRESETS.dia.light, label: 'Amanecer', duration: 8, trackId: lightTrackId });
               edit(r.cues);
               onSelect(r.id);
             },
@@ -538,13 +628,32 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
             label: 'Anochecer lento',
             hint: '8 s → Noche de luna',
             onSelect: () => {
-              const r = insertLightCue(sequence.cues, start, t.time, { light: LIGHT_PRESETS.nocheLuna.light, label: 'Anochecer', duration: 8 });
+              const r = insertLightCue(sequence.cues, start, t.time, { light: LIGHT_PRESETS.nocheLuna.light, label: 'Anochecer', duration: 8, trackId: lightTrackId });
               edit(r.cues);
               onSelect(r.id);
             },
           },
           { kind: 'heading', label: 'Insertar preajuste (2 s)' },
           ...presetAt(t.time, 2),
+          ...more,
+        ],
+      };
+    }
+
+    if (t.track === 'sound' && !cue) {
+      const targetKey = (t.trackKey ?? 'sound') as TrackKey;
+      return {
+        title: `${customTarget ? customTarget.name : 'Sonido'} · ${t.time.toFixed(2)} s`,
+        items: [
+          ...(actions
+            ? [
+                {
+                  kind: 'item' as const,
+                  label: 'Añadir sonido aquí…',
+                  onSelect: () => actions.onAddCueOnTrack(targetKey, t.time),
+                },
+              ]
+            : []),
           ...more,
         ],
       };
@@ -730,6 +839,22 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
           <span className={styles.trackCount}>
             {rows.length === allRows.length ? `${rows.length} pistas` : `${rows.length} / ${allRows.length}`}
           </span>
+          {actions?.onAddTrack && (
+            <button
+              type="button"
+              className={styles.addTrackBtn}
+              disabled={!editable}
+              aria-haspopup="dialog"
+              aria-expanded={addTrackPos !== null}
+              title="Añadir una nueva pista de sonido, luz, cámara, diálogo o actuación"
+              onClick={e => {
+                if (addTrackPos) setAddTrackPos(null);
+                else openAddTrackPopover(e.currentTarget);
+              }}
+            >
+              ＋ Nueva pista
+            </button>
+          )}
         </div>
 
         <div className={styles.zoomBar}>
@@ -799,7 +924,10 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
             }}
           >
             {rows.map(({ id: k }) => {
-              const h = HEIGHTS[k] ?? ROW;
+              const h = rowHeightFor(k);
+              const custom = findCustomTrack(sequence, k);
+              const effectiveKind = custom?.kind ?? k;
+              const isTall = h > ROW;
               const isCameraMatch = k.startsWith('camera:') && actions?.selectedCameraId === k.slice(7);
               const isActive = activeTrack === k || isCameraMatch;
               if (k === GALLOP_ROW) {
@@ -817,20 +945,55 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
                   </button>
                 );
               }
+              if (custom && renamingTrackId === custom.id) {
+                return (
+                  <form
+                    key={k}
+                    className={styles.trackRenameForm}
+                    style={isTall ? { height: h } : undefined}
+                    onSubmit={e => {
+                      e.preventDefault();
+                      commitRenameTrack();
+                    }}
+                  >
+                    <input
+                      type="text"
+                      className={styles.trackRenameInput}
+                      value={renameDraft}
+                      autoFocus
+                      maxLength={180}
+                      aria-label="Nuevo nombre de la pista"
+                      onChange={e => setRenameDraft(e.target.value)}
+                      onBlur={commitRenameTrack}
+                      onKeyDown={e => {
+                        if (e.key === 'Escape') {
+                          e.preventDefault();
+                          setRenamingTrackId(null);
+                          setRenameDraft('');
+                        }
+                      }}
+                    />
+                  </form>
+                );
+              }
               return (
                 <button
                   key={k}
                   type="button"
-                  className={`${styles.trackLabelBtn} ${HEIGHTS[k] ? styles.tallLabel : ''}`}
-                  style={HEIGHTS[k] ? { height: h } : undefined}
+                  className={`${styles.trackLabelBtn} ${isTall ? styles.tallLabel : ''}`}
+                  style={isTall ? { height: h } : undefined}
                   data-active={isActive || undefined}
+                  title={custom ? `${custom.name} (${customTrackKindLabel(custom.kind)}) · Doble clic para renombrar · Clic derecho para opciones` : undefined}
                   onClick={() => handleTrackHeaderClick(k)}
+                  onDoubleClick={() => {
+                    if (custom) startRenameTrack(custom.id);
+                  }}
                   onContextMenu={e => {
                     if (!actions) return;
                     e.preventDefault();
-                    if (k === 'light' || k === 'sound') {
-                      setLane({ x: e.clientX, y: e.clientY, time, track: k, trackKey: k });
-                    } else if (k === 'camera' || k.startsWith('camera:')) {
+                    if (effectiveKind === 'light' || effectiveKind === 'sound') {
+                      setLane({ x: e.clientX, y: e.clientY, time, track: effectiveKind, trackKey: k as TrackKey });
+                    } else if (effectiveKind === 'camera' || k.startsWith('camera:')) {
                       setLane({
                         x: e.clientX,
                         y: e.clientY,
@@ -844,21 +1007,40 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
                     }
                   }}
                 >
-                  {trackLabel(k)}
-                  {k === 'light' && (
-                    <small>
-                      <i className={styles.dotSun} /> Sol <i className={styles.dotMoon} /> Luna
-                    </small>
+                  {isTall ? (
+                    <>
+                      <span className={styles.trackLabelName}>{trackLabel(k)}</span>
+                      {effectiveKind === 'light' && (
+                        <small>
+                          <i className={styles.dotSun} /> Sol <i className={styles.dotMoon} /> Luna
+                        </small>
+                      )}
+                      {effectiveKind === 'sound' && <small>onda + curva dB</small>}
+                    </>
+                  ) : (
+                    <span className={styles.trackLabelRow}>
+                      <span className={styles.trackLabelName}>{trackLabel(k)}</span>
+                      {custom && <span className={styles.trackKindHint}>{customTrackKindLabel(custom.kind)}</span>}
+                    </span>
                   )}
-                  {k === 'sound' && <small>onda + curva dB</small>}
                 </button>
               );
             })}
+            {actions?.onAddTrack && (
+              <button
+                type="button"
+                className={styles.addTrackFooterBtn}
+                disabled={!editable}
+                onClick={e => openAddTrackPopover(e.currentTarget)}
+              >
+                ＋ Añadir pista
+              </button>
+            )}
           </div>
         </div>
 
         <Timeline
-          key={`${sequence.id}:${effectiveFilter}`}
+          key={`${sequence.id}:${effectiveFilter}:${customTracks.map(t => t.id).join(',')}`}
           ref={ref}
           editorData={rows}
           effects={{
@@ -959,11 +1141,14 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
             }
           }}
           onDoubleClickRow={(e, { row, time: t }) => {
-            if (!editable || row.id !== 'light' || (e.target as HTMLElement).closest('button')) return;
-            const r = insertLightCue(sequence.cues, start, Math.max(0, t));
-            edit(r.cues);
-            onSelect(r.id);
-            actions?.onInspectTrack?.('light', r.id);
+            if (!editable || (e.target as HTMLElement).closest('button')) return;
+            const custom = findCustomTrack(sequence, row.id);
+            if (row.id === 'light' || custom?.kind === 'light') {
+              const r = insertLightCue(sequence.cues, start, Math.max(0, t), { trackId: custom?.id });
+              edit(r.cues);
+              onSelect(r.id);
+              actions?.onInspectTrack?.(row.id, r.id);
+            }
           }}
           onScroll={({ scrollTop }) => {
             if (trackRows.current) trackRows.current.scrollTop = scrollTop;
@@ -979,7 +1164,7 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
             if (gallop) {
               setLane({ x: e.clientX, y: e.clientY, time: clickTime, track: 'gallop', cueId: gallop.id });
             } else if (cue.kind === 'light' || cue.kind === 'sound') {
-              setLane({ x: e.clientX, y: e.clientY, time: clickTime, track: cue.kind, trackKey: cue.kind, cueId: cue.id });
+              setLane({ x: e.clientX, y: e.clientY, time: clickTime, track: cue.kind, trackKey: cueTrack(cue), cueId: cue.id });
             } else if (cue.kind === 'camera' || cue.kind === 'cameraSwitch' || cue.kind === 'cameraMove') {
               const camId = cue.kind === 'cameraSwitch' || cue.kind === 'cameraMove' ? cue.cameraId : undefined;
               if (camId) actions.onSelectCameraRig?.(camId);
@@ -999,9 +1184,11 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
           onContextMenuRow={(e, { row, time: clickTime }) => {
             if (!actions || row.id === GALLOP_ROW) return;
             e.preventDefault();
-            if (row.id === 'light' || row.id === 'sound') {
-              setLane({ x: e.clientX, y: e.clientY, time: Math.max(0, clickTime), track: row.id, trackKey: row.id });
-            } else if (row.id === 'camera' || row.id.startsWith('camera:')) {
+            const custom = findCustomTrack(sequence, row.id);
+            const effectiveKind = custom?.kind ?? row.id;
+            if (effectiveKind === 'light' || effectiveKind === 'sound') {
+              setLane({ x: e.clientX, y: e.clientY, time: Math.max(0, clickTime), track: effectiveKind, trackKey: row.id as TrackKey });
+            } else if (effectiveKind === 'camera' || row.id.startsWith('camera:')) {
               setLane({
                 x: e.clientX,
                 y: e.clientY,
@@ -1083,7 +1270,93 @@ export function SecuenciaPro({ scene, sequence, time, selectedId, snap = true, o
             onUndo={actions.onUndo}
             onRedo={actions.onRedo}
             onOpenWorkshop={actions.onOpenWorkshop}
+            onRequestRenameTrack={startRenameTrack}
+            onDeleteTrack={actions.onDeleteTrack}
           />
+        )}
+
+        {addTrackPos && actions?.onAddTrack && (
+          <form
+            ref={addTrackPopRef}
+            className={styles.addTrackPopover}
+            style={{ left: addTrackPos.left, bottom: addTrackPos.bottom }}
+            aria-label="Crear nueva pista"
+            onSubmit={e => {
+              e.preventDefault();
+              actions.onAddTrack?.({
+                kind: newTrackKind,
+                name: newTrackName.trim() || undefined,
+                actorId: newTrackKind === 'actor' ? newTrackActorId || undefined : undefined,
+              });
+              setTrackFilter('all');
+              setAddTrackPos(null);
+            }}
+          >
+            <div className={styles.addTrackPopoverHead}>
+              <strong>Añadir nueva pista</strong>
+              <button
+                type="button"
+                className={styles.addTrackCloseBtn}
+                aria-label="Cerrar"
+                onClick={() => setAddTrackPos(null)}
+              >
+                ×
+              </button>
+            </div>
+
+            <div className={styles.addTrackKinds} role="radiogroup" aria-label="Tipo de pista">
+              {CUSTOM_TRACK_KIND_OPTIONS.map(opt => (
+                <button
+                  key={opt.kind}
+                  type="button"
+                  role="radio"
+                  aria-checked={newTrackKind === opt.kind}
+                  className={styles.addTrackKindBtn}
+                  onClick={() => setNewTrackKind(opt.kind)}
+                >
+                  <b>{opt.label}</b>
+                  <small>{opt.hint}</small>
+                </button>
+              ))}
+            </div>
+
+            {newTrackKind === 'actor' && scene.actors.length > 0 && (
+              <label className={styles.addTrackField}>
+                Personaje principal de la pista
+                <select value={newTrackActorId} onChange={e => setNewTrackActorId(e.target.value)}>
+                  {scene.actors.map(a => (
+                    <option key={a.id} value={a.id}>
+                      {a.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+
+            <label className={styles.addTrackField}>
+              Nombre de la pista (opcional)
+              <input
+                type="text"
+                maxLength={180}
+                value={newTrackName}
+                placeholder={suggestCustomTrackName(
+                  sequence,
+                  newTrackKind,
+                  newTrackKind === 'actor' ? scene.actors.find(a => a.id === newTrackActorId)?.name : undefined,
+                )}
+                onChange={e => setNewTrackName(e.target.value)}
+              />
+            </label>
+
+            <div className={styles.addTrackActions}>
+              <button type="button" className={styles.addTrackCancelBtn} onClick={() => setAddTrackPos(null)}>
+                Cancelar
+              </button>
+              <button type="submit" className={styles.addTrackConfirmBtn}>
+                Crear pista
+              </button>
+            </div>
+          </form>
         )}
       </div>
     </div>

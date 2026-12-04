@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Timeline, type TimelineState } from '@xzdarcy/react-timeline-editor';
 import type { TimelineRow } from '@xzdarcy/timeline-engine';
 import '@xzdarcy/react-timeline-editor/dist/react-timeline-editor.css';
-import { cueEnd, type Cue, type Sequence, type StudioScene } from '@/features/story-studio/model';
+import { cueEnd, type Cue, type CustomTrackKind, type Sequence, type StudioScene } from '@/features/story-studio/model';
 import { cueTrack, snapCue } from '@/features/story-studio/editing';
 import type { LoopCueMode } from '@/features/story-studio/timeline-ops';
 import type { TrackKey } from '@/features/story-studio/timing';
@@ -49,6 +49,9 @@ export type StudioTimelineActions = {
   onEditCameraBody?: (cameraId: string, kind: 'static' | 'follow' | 'path' | 'orbit') => void;
   onEditCameraAim?: (cameraId: string, kind: 'fixed' | 'actor' | 'group' | 'point') => void;
   onAddCameraCue?: (kind: 'cut' | 'blend' | 'move', cameraId: string, at: number) => void;
+  onAddTrack?: (opts: { kind: CustomTrackKind; name?: string; actorId?: string }) => void;
+  onRenameTrack?: (trackId: string, name: string) => void;
+  onDeleteTrack?: (trackId: string) => void;
 };
 
 export function StudioTimeline({
@@ -80,6 +83,7 @@ export function StudioTimeline({
 
   // «Cámara» es el Switcher (cues antiguos y cambios de cámara); cada cámara que se mueve tiene su pista de movimientos.
   const moving = (scene.cameras ?? []).filter(c => c.body.kind === 'path' || c.body.kind === 'orbit' || sequence.cues.some(q => q.kind === 'cameraMove' && q.cameraId === c.id));
+  const customTracks = sequence.customTracks ?? [];
   const keys: TrackKey[] = [
     'camera',
     ...moving.map(c => `camera:${c.id}` as TrackKey),
@@ -87,6 +91,7 @@ export function StudioTimeline({
     'dialogue',
     'sound',
     'light',
+    ...customTracks.map(t => `custom:${t.id}` as TrackKey),
   ];
   const rows: TimelineRow[] = keys.map(id => ({
     id,
@@ -112,11 +117,13 @@ export function StudioTimeline({
     });
   }
   const trackLabel = (k: string) =>
-    k.startsWith('actor:')
-      ? scene.actors.find(a => a.id === k.slice(6))?.name ?? 'Personaje'
-      : k.startsWith('camera:')
-        ? `↳ ${scene.cameras?.find(c => c.id === k.slice(7))?.name ?? 'Cámara'}`
-        : names[k as keyof typeof names] ?? k;
+    k.startsWith('custom:')
+      ? customTracks.find(t => t.id === k.slice(7))?.name ?? 'Pista personalizada'
+      : k.startsWith('actor:')
+        ? scene.actors.find(a => a.id === k.slice(6))?.name ?? 'Personaje'
+        : k.startsWith('camera:')
+          ? `↳ ${scene.cameras?.find(c => c.id === k.slice(7))?.name ?? 'Cámara'}`
+          : names[k as keyof typeof names] ?? k;
 
   const cueLabel = (cue: Cue) =>
     cue.kind === 'camera'
@@ -340,6 +347,7 @@ export function StudioTimeline({
           onUndo={actions.onUndo}
           onRedo={actions.onRedo}
           onOpenWorkshop={actions.onOpenWorkshop}
+          onDeleteTrack={actions.onDeleteTrack}
         />
       )}
     </div>

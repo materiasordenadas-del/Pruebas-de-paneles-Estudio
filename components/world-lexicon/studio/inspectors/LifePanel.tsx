@@ -10,6 +10,7 @@ import {
   type SceneLife,
 } from '@/features/story-studio/life';
 import type { StudioProject, StudioScene } from '@/features/story-studio/model';
+import { InspectorSection, InspectorSubgroup } from '../controls/InspectorSection';
 import { parseNumber, uid } from '../studio-constants';
 import styles from './LifePanel.module.css';
 
@@ -24,6 +25,7 @@ export type LifePanelProps = {
   editLifeLine: (index: number, text: string) => void;
   addLifePoint: () => void;
   recordLife: () => void;
+  searchQuery?: string;
 };
 
 /** Inspector de vida ambiental de la escena: reparto de NPC, puntos de uso y grabación en bucle. */
@@ -38,6 +40,7 @@ export function LifePanel({
   editLifeLine,
   addLifePoint,
   recordLife,
+  searchQuery = '',
 }: LifePanelProps) {
   const life = scene.life;
   const lifeRecording = life?.recording;
@@ -47,13 +50,19 @@ export function LifePanel({
     return i < 0 || !life ? 'NPC' : `${LIFE_ROLES[life.cast[i].roleId]} ${i + 1}`;
   };
 
-  return (
-    <>
-      <h3>Vida ambiental</h3>
-      <p className={styles.hint}>
-        NPC con su propio papel que dan vida al lugar. Se graban una sola vez: el estudiante y el tutor siempre ven la misma escena.
-      </p>
-      {!life && (
+  if (!life) {
+    return (
+      <InspectorSection
+        id="life-setup"
+        title="Vida Ambiental"
+        meta="Inactiva"
+        defaultOpen
+        searchQuery={searchQuery}
+        keywords="vida ambiental npc reparto escenario grabacion"
+      >
+        <p className={styles.hint}>
+          NPC con su propio papel que dan vida al lugar. Se graban una sola vez: el estudiante y el tutor siempre ven la misma escena.
+        </p>
         <button
           className={styles.wideButton}
           onClick={() =>
@@ -64,133 +73,165 @@ export function LifePanel({
         >
           Añadir vida ambiental a esta escena
         </button>
-      )}
-      {life && (
-        <>
-          <h4>Reparto</h4>
-          {life.cast.map((c, i) => (
-            <label key={c.id}>
-              {npcName(c.id)}
-              <select
-                aria-label={`Papel del NPC ${i + 1}`}
-                value={c.roleId}
-                onChange={e =>
-                  editLife(l => {
-                    l.cast[i].roleId = e.target.value as LifeRole;
-                  })
-                }
-              >
-                {Object.entries(LIFE_ROLES).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label={`Personaje del NPC ${i + 1}`}
-                value={c.characterId}
-                onChange={e =>
-                  editLife(l => {
-                    l.cast[i].characterId = e.target.value;
-                  })
-                }
-              >
-                {[...characters, ...(characters.some(x => x.id === c.characterId) ? [] : [{ id: c.characterId, label: c.characterId }])].map(
-                  x => (
-                    <option key={x.id} value={x.id}>
-                      {x.label}
-                    </option>
-                  ),
-                )}
-              </select>
-              <button
-                onClick={() =>
-                  editLife(l => {
-                    l.cast.splice(i, 1);
-                  })
-                }
-              >
-                Quitar
-              </button>
-            </label>
-          ))}
-          <div className={styles.inlineButtons}>
-            <button
-              disabled={!characters.length}
-              onClick={() =>
+      </InspectorSection>
+    );
+  }
+
+  return (
+    <>
+      <InspectorSection
+        id="life-cast"
+        title="Reparto de NPC"
+        meta={`${life.cast.length}`}
+        defaultOpen
+        searchQuery={searchQuery}
+        keywords="vida ambiental npc reparto personaje papel"
+      >
+        <p className={styles.hint}>
+          NPC con su propio papel que dan vida al lugar. Se graban una sola vez: el estudiante y el tutor siempre ven la misma escena.
+        </p>
+        {life.cast.map((c, i) => (
+          <label key={c.id}>
+            {npcName(c.id)}
+            <select
+              aria-label={`Papel del NPC ${i + 1}`}
+              value={c.roleId}
+              onChange={e =>
                 editLife(l => {
-                  l.cast.push({
-                    id: uid(),
-                    roleId: 'transeunte',
-                    characterId: characters[0].id,
-                    height: Math.round((1.6 + Math.random() * 0.25) * 100) / 100,
-                  });
+                  l.cast[i].roleId = e.target.value as LifeRole;
                 })
               }
             >
-              Añadir NPC
+              {Object.entries(LIFE_ROLES).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label={`Personaje del NPC ${i + 1}`}
+              value={c.characterId}
+              onChange={e =>
+                editLife(l => {
+                  l.cast[i].characterId = e.target.value;
+                })
+              }
+            >
+              {[...characters, ...(characters.some(x => x.id === c.characterId) ? [] : [{ id: c.characterId, label: c.characterId }])].map(
+                x => (
+                  <option key={x.id} value={x.id}>
+                    {x.label}
+                  </option>
+                ),
+              )}
+            </select>
+            <button
+              onClick={() =>
+                editLife(l => {
+                  l.cast.splice(i, 1);
+                })
+              }
+            >
+              Quitar
             </button>
-          </div>
-          <h4>Puntos del escenario</h4>
-          <p className={styles.hint}>Cada punto declara qué se puede hacer en él. Los NPC eligen según su papel.</p>
-          {life.points.map((p, i) => (
-            <label key={p.id}>
-              Punto {i + 1}
-              <select
-                aria-label={`Uso del punto ${i + 1}`}
-                value={p.kind}
+          </label>
+        ))}
+        <div className={styles.inlineButtons}>
+          <button
+            disabled={!characters.length}
+            onClick={() =>
+              editLife(l => {
+                l.cast.push({
+                  id: uid(),
+                  roleId: 'transeunte',
+                  characterId: characters[0].id,
+                  height: Math.round((1.6 + Math.random() * 0.25) * 100) / 100,
+                });
+              })
+            }
+          >
+            Añadir NPC
+          </button>
+        </div>
+      </InspectorSection>
+
+      <InspectorSection
+        id="life-points"
+        title="Puntos del Escenario"
+        meta={`${life.points.length}`}
+        defaultOpen
+        searchQuery={searchQuery}
+        keywords="puntos escenario plazas orientacion uso npc"
+      >
+        <p className={styles.hint}>Cada punto declara qué se puede hacer en él. Los NPC eligen según su papel.</p>
+        {life.points.map((p, i) => (
+          <label key={p.id}>
+            Punto {i + 1}
+            <select
+              aria-label={`Uso del punto ${i + 1}`}
+              value={p.kind}
+              onChange={e =>
+                editLife(l => {
+                  l.points[i].kind = e.target.value as LifeAffordance;
+                })
+              }
+            >
+              {Object.entries(LIFE_AFFORDANCES).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+            <span className={styles.twoColumns}>
+              <input
+                aria-label={`Plazas del punto ${i + 1}`}
+                type="number"
+                min={1}
+                max={8}
+                value={p.slots}
                 onChange={e =>
                   editLife(l => {
-                    l.points[i].kind = e.target.value as LifeAffordance;
+                    l.points[i].slots = Math.min(8, Math.max(1, Math.round(parseNumber(e.target.value, 1))));
                   })
                 }
-              >
-                {Object.entries(LIFE_AFFORDANCES).map(([id, label]) => (
-                  <option key={id} value={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <span className={styles.twoColumns}>
-                <input
-                  aria-label={`Plazas del punto ${i + 1}`}
-                  type="number"
-                  min={1}
-                  max={8}
-                  value={p.slots}
-                  onChange={e =>
-                    editLife(l => {
-                      l.points[i].slots = Math.min(8, Math.max(1, Math.round(parseNumber(e.target.value, 1))));
-                    })
-                  }
-                />
-                <input
-                  aria-label={`Orientación del punto ${i + 1} (grados)`}
-                  type="number"
-                  step="5"
-                  value={Math.round((p.rotation * 180) / Math.PI)}
-                  onChange={e =>
-                    editLife(l => {
-                      l.points[i].rotation = (parseNumber(e.target.value, 0) * Math.PI) / 180;
-                    })
-                  }
-                />
-              </span>
-              <button
-                onClick={() =>
+              />
+              <input
+                aria-label={`Orientación del punto ${i + 1} (grados)`}
+                type="number"
+                step="5"
+                value={Math.round((p.rotation * 180) / Math.PI)}
+                onChange={e =>
                   editLife(l => {
-                    l.points.splice(i, 1);
+                    l.points[i].rotation = (parseNumber(e.target.value, 0) * Math.PI) / 180;
                   })
                 }
-              >
-                Quitar
-              </button>
-            </label>
-          ))}
-          <button className={styles.wideButton} disabled={!ready} onClick={addLifePoint}>
-            Añadir punto donde mira la cámara
-          </button>
-          <h4>Grabación</h4>
+              />
+            </span>
+            <button
+              onClick={() =>
+                editLife(l => {
+                  l.points.splice(i, 1);
+                })
+              }
+            >
+              Quitar
+            </button>
+          </label>
+        ))}
+        <button className={styles.wideButton} disabled={!ready} onClick={addLifePoint}>
+          Añadir punto donde mira la cámara
+        </button>
+      </InspectorSection>
+
+      <InspectorSection
+        id="life-recording"
+        title="Grabación y Bucle"
+        meta={`${life.duration} s`}
+        defaultOpen
+        searchQuery={searchQuery}
+        keywords="grabacion bucle duracion radio variacion semilla frases"
+      >
+        <InspectorSubgroup title="Parámetros del bucle">
           <div className={styles.twoColumns}>
             <label>
               Duración del bucle (s)
@@ -234,6 +275,9 @@ export function LifePanel({
               }
             />
           </label>
+        </InspectorSubgroup>
+
+        <InspectorSubgroup title="Acciones de grabación">
           <div className={styles.inlineButtons}>
             <button
               onClick={() =>
@@ -261,29 +305,30 @@ export function LifePanel({
                 ⚠ {w}
               </p>
             ))}
-          {lifeRecording && !lifeStale && lifeRecording.lines.length > 0 && (
-            <>
-              <h4>Frases que se oyen</h4>
-              {lifeRecording.lines.map((l, i) => (
-                <label key={l.id}>
-                  {l.at.toFixed(1)} s · {npcName(l.npcId)}
-                  <input value={l.text} maxLength={240} onChange={e => editLifeLine(i, e.target.value)} />
-                </label>
-              ))}
-            </>
-          )}
-          <button
-            className={styles.wideButton}
-            onClick={() =>
-              edit(copy => {
-                delete copy.scenes.find(s => s.id === scene.id)!.life;
-              })
-            }
-          >
-            Quitar la vida ambiental de esta escena
-          </button>
-        </>
-      )}
+        </InspectorSubgroup>
+
+        {lifeRecording && !lifeStale && lifeRecording.lines.length > 0 && (
+          <InspectorSubgroup title="Frases ambientales" meta={`${lifeRecording.lines.length}`}>
+            {lifeRecording.lines.map((l, i) => (
+              <label key={l.id}>
+                {l.at.toFixed(1)} s · {npcName(l.npcId)}
+                <input value={l.text} maxLength={240} onChange={e => editLifeLine(i, e.target.value)} />
+              </label>
+            ))}
+          </InspectorSubgroup>
+        )}
+      </InspectorSection>
+
+      <button
+        className={styles.wideButton}
+        onClick={() =>
+          edit(copy => {
+            delete copy.scenes.find(s => s.id === scene.id)!.life;
+          })
+        }
+      >
+        Quitar la vida ambiental de esta escena
+      </button>
     </>
   );
 }

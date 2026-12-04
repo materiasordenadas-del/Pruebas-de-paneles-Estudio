@@ -7,15 +7,18 @@ import {
   sampleLight,
   type SceneLight,
 } from './light';
-import { validateProject, type Cue, type StudioProject, type StudioSource } from './model';
+import { validateProject, type Cue, type CustomTrack, type Sequence, type StudioProject, type StudioSource } from './model';
+import { cueTrack } from './timing';
 import {
   buildSoundWaveformPath,
   fallbackWaveformPeaks,
   sampleEnvelopeAt,
 } from './audio-waveform';
 import {
+  addCustomTrack,
   fadeSoundEnvelope,
   filterTrackRows,
+  findCustomTrack,
   findNearestLightPoint,
   findNearestSoundPoint,
   gainSoundEnvelope,
@@ -24,6 +27,8 @@ import {
   normalizeLightEnvelope,
   normalizeSoundEnvelope,
   pickLightChannelAt,
+  removeCustomTrack,
+  renameCustomTrack,
   resetLightEnvelopes,
   scaleCueSpeed,
   setCameraCueEasing,
@@ -33,6 +38,7 @@ import {
   shiftLightEnvelope,
   shiftSoundEnvelope,
   soundVolumeAt,
+  suggestCustomTrackName,
   upsertLightEnvelopePoint,
   upsertSoundEnvelopePoint,
 } from './secuencia-pro';
@@ -264,3 +270,68 @@ test('full-wave regulator helpers for sound envelope and multipoint light curves
   const reset = resetLightEnvelopes(cuesWithEnv, 'l-env')[0] as Extract<Cue, { kind: 'light' }>;
   assert.equal(reset.solEnvelope, undefined);
 });
+
+test('custom tracks support add, rename, remove, filtering, cueTrack routing, and project validation', () => {
+  let seq: Sequence = { id: 'seq1', name: 'Momento 1', cues: [], gate: { kind: 'auto' } };
+  assert.equal(suggestCustomTrackName(seq, 'sound'), 'Sonido 2');
+
+  const added1 = addCustomTrack(seq, { kind: 'sound' }, () => 'trk-sfx');
+  seq = added1.sequence;
+  assert.equal(added1.track.id, 'trk-sfx');
+  assert.equal(added1.track.name, 'Sonido 2');
+  assert.equal(findCustomTrack(seq, 'custom:trk-sfx')?.name, 'Sonido 2');
+
+  const added2 = addCustomTrack(seq, { kind: 'light', name: 'Relámpagos' }, () => 'trk-flash');
+  seq = added2.sequence;
+  const added3 = addCustomTrack(seq, { kind: 'actor', actorId: 'a1', actorName: 'Rocinante' }, () => 'trk-act');
+  seq = added3.sequence;
+  assert.equal(added3.track.name, 'Rocinante (capa) 2');
+  assert.equal(added3.track.actorId, 'a1');
+
+  seq = renameCustomTrack(seq, 'trk-sfx', 'Música de fondo');
+  assert.equal(findCustomTrack(seq, 'custom:trk-sfx')?.name, 'Música de fondo');
+
+  const lightAdded = insertLightCue(seq.cues, DEFAULT_LIGHT, 1.5, { label: 'Rayo', trackId: 'trk-flash' });
+  const soundCue: Cue = {
+    id: 'snd-custom',
+    kind: 'sound',
+    at: 0,
+    duration: 4,
+    audioUrl: './audio/noche.wav',
+    volume: 0.7,
+    label: 'Fondo',
+    trackId: 'trk-sfx',
+  };
+  seq = { ...seq, cues: [...lightAdded.cues, soundCue] };
+
+  assert.equal(cueTrack(soundCue), 'custom:trk-sfx');
+  assert.equal(cueTrack(lightAdded.cues[0]), 'custom:trk-flash');
+
+  const rows = [
+    { id: 'camera' },
+    { id: 'sound' },
+    { id: 'light' },
+    { id: 'custom:trk-sfx' },
+    { id: 'custom:trk-flash' },
+    { id: 'custom:trk-act' },
+  ];
+  const customTracks: CustomTrack[] = seq.customTracks ?? [];
+  assert.deepEqual(filterTrackRows(rows, 'audio', customTracks).map(r => r.id), ['sound', 'custom:trk-sfx']);
+  assert.deepEqual(filterTrackRows(rows, 'light', customTracks).map(r => r.id), ['light', 'custom:trk-flash']);
+  assert.deepEqual(filterTrackRows(rows, 'acting', customTracks).map(r => r.id), ['custom:trk-act']);
+  assert.deepEqual(filterTrackRows(rows, 'track:custom:trk-sfx', customTracks).map(r => r.id), ['custom:trk-sfx']);
+
+  const validProject = makeProject(seq.cues);
+  validProject.scenes[0].sequences[0] = seq;
+  assert.doesNotThrow(() => validateProject(validProject, mockSource));
+
+  const danglingProject = makeProject([{ ...soundCue, trackId: 'trk-inexistente' }]);
+  danglingProject.scenes[0].sequences[0].customTracks = customTracks;
+  assert.throws(() => validateProject(danglingProject, mockSource), /pista inexistente/);
+
+  const removed = removeCustomTrack(seq, 'trk-sfx');
+  assert.equal(removed.removedCues, 1);
+  assert.equal(removed.sequence.cues.length, 1);
+  assert.equal(removed.sequence.customTracks?.length, 2);
+});
+

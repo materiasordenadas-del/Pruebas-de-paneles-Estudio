@@ -8,6 +8,7 @@
   border-radius: 8px;
   overflow: hidden;
   background: #e8e8e4;
+  container-type: inline-size;
 }
 
 .viewport.inWorkspace {
@@ -104,15 +105,15 @@
 
 .viewportTop {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  top: 8px;
+  left: 10px;
+  right: 10px;
+  top: 10px;
   z-index: 3;
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-start;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
   pointer-events: none;
 }
 
@@ -120,65 +121,84 @@
   pointer-events: auto;
 }
 
-.cameraChip {
-  display: flex;
+.barGroup {
+  display: inline-flex;
   align-items: center;
-  gap: 7px;
-  max-width: 220px;
-  padding: 5px 9px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-  font-size: 10.5px;
-  color: var(--text3);
-}
-
-.cameraChip strong {
-  display: block;
-  color: var(--text);
-  font-size: 12px;
-  font-weight: 600;
-  margin-top: 2px;
-}
-
-.viewportTools {
-  display: flex;
-  align-items: start;
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--studio-line, #e5e5e0);
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 2px 8px rgba(20, 20, 19, 0.08);
   max-width: 100%;
-  gap: 4px;
-  padding: 3px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
 
-.viewportTools button {
-  white-space: nowrap;
+.barDivider {
+  width: 1px;
+  height: 16px;
+  background: var(--studio-line, #e5e5e0);
+  margin: 0 2px;
+  flex-shrink: 0;
 }
 
 .viewportTop button {
-  min-height: 26px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
+  min-height: 27px;
+  height: 27px;
+  padding: 0 7px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
   box-shadow: none;
   color: var(--text);
   font-size: 11.5px;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  gap: 4px;
 }
 
-.viewportTop button:hover,
-.viewportTop button[aria-pressed='true'] {
+.toolLabel {
+  display: inline;
+}
+
+@container (max-width: 960px) {
+  .toolLabel {
+    display: none;
+  }
+}
+
+.viewportTop button:hover:not(:disabled) {
   background: var(--hover);
+  border-color: transparent;
+}
+
+.viewportTop button[aria-pressed='true'] {
+  background: var(--studio-accent-soft, #eff6ff);
+  border-color: var(--studio-accent-border, #bfdbfe);
+  color: var(--studio-accent, #2563eb);
+  font-weight: 600;
 }
 
 .viewportTop button svg {
   width: 13px;
   height: 13px;
+}
+
+.kbdHint {
+  font-family: var(--studio-mono, "JetBrains Mono", monospace);
+  font-size: 10px;
+  color: var(--text3);
+  margin-left: 1px;
+}
+
+.viewportTop button[aria-pressed='true'] .kbdHint {
+  color: var(--studio-accent, #2563eb);
+}
+
+.lockActive {
+  background: var(--studio-warn-bg, #fef7e6) !important;
+  border-color: var(--studio-warn-border, #f3d89b) !important;
+  color: var(--studio-warn-text, #7a4a06) !important;
 }
 
 .layoutOptions {
@@ -189,57 +209,130 @@
 .layoutOptions > summary {
   list-style: none;
   cursor: pointer;
-  min-height: 26px;
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 7px;
-  background: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
   color: var(--text);
   font-size: 11.5px;
   font-weight: 500;
+  white-space: nowrap;
 }
 
-.layoutOptions > summary:hover {
+.layoutOptions > summary::-webkit-details-marker {
+  display: none;
+}
+
+.layoutOptions > summary:hover,
+.layoutOptions[open] > summary {
+  background: var(--studio-accent-soft, #eff6ff);
+  border-color: var(--studio-accent-border, #bfdbfe);
+  color: var(--studio-accent, #2563eb);
+}
+
+.layoutOptions > summary svg {
+  width: 13px;
+  height: 13px;
+}
+
+.menuPopover {
+  position: absolute;
+  right: 0;
+  top: 34px;
+  z-index: 12;
+  width: 248px;
+  max-height: min(440px, calc(100vh - 380px));
+  overflow-y: auto;
+  padding: 9px 10px;
+  border: 1px solid var(--studio-line, #e5e5e0);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 12px 32px rgba(20, 20, 19, 0.14);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.menuSection {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid var(--studio-line, #e5e5e0);
+}
+
+.menuSection:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.menuHeading {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--text3);
+}
+
+.quickViewsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.quickViewsGrid button,
+.maskRow button {
+  border: 1px solid var(--studio-line, #e5e5e0);
+  background: var(--studio-side, #fafaf9);
+  min-height: 26px;
+  height: 26px;
+  font-size: 11.5px;
+  justify-content: center;
+}
+
+.quickViewsGrid button:hover,
+.maskRow button:hover {
   background: var(--hover);
 }
 
-.layoutOptions > div {
-  position: absolute;
-  right: 0;
-  top: 38px;
-  z-index: 12;
-  width: 230px;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: #fff;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
-  color: var(--text);
+.maskRow {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
 }
 
 .layoutOptions label {
   display: block;
-  margin: 0 0 12px;
+  margin: 0;
   color: var(--text2);
+  font-size: 11.5px;
 }
 
-.layoutOptions input {
+.layoutOptions input[type='range'] {
   width: 100%;
-  margin-top: 7px;
-  accent-color: #111110;
+  margin-top: 4px;
+  accent-color: var(--studio-accent, #2563eb);
 }
 
-.layoutOptions button {
+.menuResetBtn {
   width: 100%;
-  border: 1px solid var(--line2);
-  min-height: 26px;
+  border: 1px solid var(--line2) !important;
+  background: #ffffff !important;
+  min-height: 28px !important;
+  margin-top: 2px;
 }
 
 .layoutOptions .layoutCheck {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin: 0 0 8px;
+  margin: 0;
   font-size: 12px;
   color: var(--text);
   cursor: pointer;
@@ -248,6 +341,7 @@
 .layoutOptions .layoutCheck input {
   width: auto;
   margin: 0;
+  accent-color: var(--studio-accent, #2563eb);
 }
 
 .pickBanner {

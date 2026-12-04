@@ -2,7 +2,7 @@ import { buildStudioRehearsal } from '@/features/story-studio/demo';
 import type { Cue, SceneAmbient, StudioProject, StudioSource } from '@/features/story-studio/model';
 
 export type StudioTab = 'scene' | 'moment' | 'camera' | 'actors' | 'interaction' | 'life';
-export type RailPanel = 'story' | 'resources' | 'actions' | 'dialogue';
+export type RailPanel = 'scene' | 'story' | 'resources' | 'actions' | 'dialogue';
 export type DockTab = 'sequence' | 'direction';
 export type FlowView = 'scenes' | 'moments' | 'routes' | 'actions';
 export type LibraryTab = 'characters' | 'scenarios' | 'actions';
@@ -47,6 +47,10 @@ export const ambientNames: Record<SceneAmbient, string> = {
 };
 
 export const STUDIO_SHORTCUTS: readonly [string, string][] = [
+  ['Ctrl + K', 'Abrir paleta de comandos'],
+  ['Q / W / E', 'Herramienta 3D: Seleccionar / Mover / Rotar'],
+  ['F', 'Enfocar suavemente el elemento seleccionado'],
+  ['X', 'Alternar coordenadas Mundo / Local'],
   ['Ctrl + Z', 'Deshacer'],
   ['Ctrl + Y · Ctrl + Mayús + Z', 'Rehacer'],
   ['Ctrl + S', 'Guardar la historia'],
@@ -56,7 +60,8 @@ export const STUDIO_SHORTCUTS: readonly [string, string][] = [
   ['Supr', 'Borrar la acción seleccionada'],
   ['Ctrl + D', 'Duplicar la acción seleccionada'],
   ['← / →', 'Mover el cabezal 0,1 s (Mayús: 1 s)'],
-  ['Esc', 'Cancelar la selección en el visor'],
+  ['Mayús / Alt (al arrastrar número)', 'Precisión fina (0,01) o paso rápido (1,0)'],
+  ['Esc', 'Cancelar la selección o cerrar paleta'],
 ];
 
 export const uid = () => crypto.randomUUID();

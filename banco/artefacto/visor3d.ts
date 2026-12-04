@@ -16,12 +16,19 @@ import {
   type SceneLight,
 } from '@/features/story-studio/light';
 import type { Sequence, StudioScene, Vec3 } from '@/features/story-studio/model';
+import {
+  computeQuickViewPose,
+  type GizmoSpace,
+  type GizmoTool,
+  type QuickCameraView,
+} from '@/features/story-studio/studio-workspace';
+import type { RenderStatsSnapshot } from '@/components/world-lexicon/studio/chrome/ViewportGuidesOverlay';
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 const round2 = (n: number) => Math.round(n * 100) / 100;
 const CAM_COLORS = [0xe8a23a, 0x5b8def, 0x47b07a, 0xd0566b];
-const SELECTED_CAM_COLOR = 0x1d4ed8;
+const SELECTED_CAM_COLOR = 0x2563eb;
 
 export type CameraGizmoInfo = {
   cameraId: string;
@@ -41,6 +48,9 @@ export type Visor3DCallbacks = {
   onCameraTransformCommit?: (commit: CameraTransformCommit) => void;
   onPilotCommit?: (cameraId: string, shot: { position: Vec3; target: Vec3; fov: number }) => void;
   onFreeChange?: (free: boolean) => void;
+  onActorSelect?: (actorId: string) => void;
+  onActorTransformCommit?: (actorId: string, position: Vec3, rotation: number) => void;
+  onRenderStats?: (stats: RenderStatsSnapshot) => void;
 };
 
 type RigVisual = {
@@ -89,15 +99,22 @@ export class Visor3D {
   private studentInset = true;
   private pilotCameraId: string | null = null;
   private selectedCameraId: string | null = null;
+  private selectedActorId: string | null = null;
+  private gizmoTool: GizmoTool = 'select';
+  private gizmoSpace: GizmoSpace = 'world';
+  private snapEnabled = false;
   private gizmoTarget: { cameraId: string; index: number; name: string } | null = null;
+  private gizmoActorId: string | null = null;
   private gizmoMode: 'translate' | 'rotate' = 'translate';
   private gizmoDragging = false;
   private gizmoStartPos = new THREE.Vector3();
   private gizmoStartTarget = new THREE.Vector3();
   private gizmoStartQuat = new THREE.Quaternion();
   private gizmoStartOffset = new THREE.Vector3();
+  private gizmoStartYaw = 0;
   private gizmoLivePos = new THREE.Vector3();
   private gizmoLiveTarget = new THREE.Vector3();
+  private gizmoLiveYaw = 0;
   private liveLightOverride: SceneLight | null = null;
 
   private sun: THREE.DirectionalLight;
@@ -106,7 +123,13 @@ export class Visor3D {
   private stars: THREE.Points;
   private moonDisc: THREE.Mesh;
   private sunDisc: THREE.Mesh;
+  private selectionRing: THREE.Mesh;
+  private gridHelper: THREE.GridHelper;
+  private gridVisible = false;
+  private statsEnabled = false;
+  private lastStatsTime = 0;
   private actors = new Map<string, THREE.Group>();
+  private actorPickTargets: THREE.Object3D[] = [];
   private helpers: THREE.Group;
   private rigVisuals = new Map<string, RigVisual>();
   private pickTargets: THREE.Object3D[] = [];
@@ -119,6 +142,13 @@ export class Visor3D {
   private ray = new THREE.Raycaster();
   private cbs: Visor3DCallbacks = {};
 
+  // Smooth damped camera transition state (zero per-frame allocations)
+  private camTransitionActive = false;
+  private camTransitionGoalPos = new THREE.Vector3();
+  private camTransitionGoalTarget = new THREE.Vector3();
+  private camTransitionLastTime = 0;
+  private camTransitionRaf = 0;
+
   // Reusable shared geometries for camera visuals
   private bodyBoxGeom = new THREE.BoxGeometry(0.9, 0.56, 1.15);
   private lensConeGeom = new THREE.ConeGeometry(0.32, 0.55, 8);
@@ -130,6 +160,7 @@ export class Visor3D {
   private _v3 = new THREE.Vector3();
   private _q1 = new THREE.Quaternion();
   private _q2 = new THREE.Quaternion();
+  private _e1 = new THREE.Euler(0, 0, 0, 'YXZ');
   private _c1 = new THREE.Color();
   private _c2 = new THREE.Color();
   private _ndc = new THREE.Vector2();
@@ -197,6 +228,35 @@ export class Visor3D {
     this.helpers.visible = false;
     this.scene.add(this.helpers);
 
+    // Director-blue selection ring for selected 3D actor
+    const ringGeom = new THREE.RingGeometry(0.68, 0.88, 36);
+    ringGeom.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({
+      color: 0x2563eb,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.92,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
+    });
+    this.selectionRing = new THREE.Mesh(ringGeom, ringMat);
+    this.selectionRing.visible = false;
+    this.selectionRing.renderOrder = 2;
+    this.scene.add(this.selectionRing);
+
+    // Toggleable 3D spatial reference grid
+    this.gridHelper = new THREE.GridHelper(160, 80, 0x2563eb, 0x94a3b8);
+    const gridMats = Array.isArray(this.gridHelper.material) ? this.gridHelper.material : [this.gridHelper.material];
+    for (const gm of gridMats) {
+      gm.transparent = true;
+      gm.opacity = 0.34;
+      gm.depthWrite = false;
+    }
+    this.gridHelper.visible = false;
+    this.scene.add(this.gridHelper);
+
     // Orient lens cone along -Z (camera forward)
     this.lensConeGeom.rotateX(Math.PI / 2);
 
@@ -204,6 +264,9 @@ export class Visor3D {
     this.orbit = new OrbitControls(this.free, this.r.domElement);
     this.orbit.enabled = false;
     this.orbit.enableDamping = false;
+    this.orbit.addEventListener('start', () => {
+      this.cancelCameraTransition();
+    });
     this.orbit.addEventListener('change', () => {
       if (this.pilotCameraId && this.isFree) {
         this.syncPilotLiveVisual();
@@ -216,7 +279,7 @@ export class Visor3D {
       }
     });
 
-    // TransformControls for camera body & path waypoints
+    // TransformControls for camera body, path waypoints, and selected actors
     this.gizmoAnchor = new THREE.Object3D();
     this.scene.add(this.gizmoAnchor);
     this.tc = new TransformControls(this.free, this.r.domElement);
@@ -230,6 +293,7 @@ export class Visor3D {
       this.gizmoDragging = dragging;
       this.orbit.enabled = !dragging && this.isFree;
       if (dragging) {
+        this.cancelCameraTransition();
         this.captureGizmoDragStart();
       } else {
         this.commitGizmoDrag();
@@ -238,12 +302,12 @@ export class Visor3D {
     });
 
     this.tc.addEventListener('objectChange', () => {
-      if (!this.gizmoDragging || !this.gizmoTarget) return;
+      if (!this.gizmoDragging || (!this.gizmoTarget && !this.gizmoActorId)) return;
       this.applyGizmoDragLive();
       this.requestRender();
     });
 
-    // Pointer interaction (ground picking, camera/waypoint selection, 3D context menu)
+    // Pointer interaction (ground picking, camera/waypoint & actor selection, 3D context menu)
     const el = this.r.domElement;
     let leftDown: [number, number] | null = null;
     let rightDown: [number, number] | null = null;
@@ -278,7 +342,19 @@ export class Visor3D {
           const ud = hit.object.userData as { pickKind?: string; cameraId?: string; index?: number };
           if (ud.cameraId) {
             const idx = ud.pickKind === 'waypoint' ? (ud.index ?? 0) : -1;
+            this.gizmoActorId = null;
             this.selectGizmo(ud.cameraId, idx, idx >= 0 ? 'translate' : this.gizmoMode);
+            return;
+          }
+        }
+      }
+
+      if (!this.pilotCameraId && this.actorPickTargets.length > 0) {
+        const actorHit = this.ray.intersectObjects(this.actorPickTargets, false)[0];
+        if (actorHit) {
+          const ud = actorHit.object.userData as { pickKind?: string; actorId?: string };
+          if (ud.pickKind === 'actor' && ud.actorId) {
+            this.selectActorInViewport(ud.actorId);
             return;
           }
         }
@@ -347,6 +423,7 @@ export class Visor3D {
   }
 
   goToShot(shot: { position: Vec3; target: Vec3; fov?: number }) {
+    this.cancelCameraTransition();
     this.setFree(true);
     this.free.position.set(shot.position[0], shot.position[1], shot.position[2]);
     this.orbit.target.set(shot.target[0], shot.target[1], shot.target[2]);
@@ -358,24 +435,105 @@ export class Visor3D {
     this.requestRender();
   }
 
+  private cancelCameraTransition() {
+    this.camTransitionActive = false;
+    if (this.camTransitionRaf) {
+      cancelAnimationFrame(this.camTransitionRaf);
+      this.camTransitionRaf = 0;
+    }
+  }
+
+  private glideFreeTo(pos: Vec3, target: Vec3) {
+    if (!this.isFree) {
+      // Seed free camera from current program camera for seamless glide
+      this.free.position.copy(this.cam.position);
+      this.cam.getWorldDirection(this._v1);
+      this.orbit.target.copy(this.cam.position).addScaledVector(this._v1, 14);
+      this.orbit.update();
+      this.setFree(true);
+    }
+    this.camTransitionGoalPos.set(pos[0], pos[1], pos[2]);
+    this.camTransitionGoalTarget.set(target[0], target[1], target[2]);
+    this.camTransitionActive = true;
+    this.camTransitionLastTime = performance.now();
+    if (!this.camTransitionRaf) {
+      this.camTransitionRaf = requestAnimationFrame(this.stepCameraTransition);
+    }
+  }
+
+  private stepCameraTransition = (now: number) => {
+    this.camTransitionRaf = 0;
+    if (!this.camTransitionActive) return;
+    const dt = Math.min(0.1, Math.max(0.008, (now - this.camTransitionLastTime) / 1000));
+    this.camTransitionLastTime = now;
+    const lambda = this.isSoftwareGl ? 18 : 10;
+
+    this.free.position.x = THREE.MathUtils.damp(this.free.position.x, this.camTransitionGoalPos.x, lambda, dt);
+    this.free.position.y = THREE.MathUtils.damp(this.free.position.y, this.camTransitionGoalPos.y, lambda, dt);
+    this.free.position.z = THREE.MathUtils.damp(this.free.position.z, this.camTransitionGoalPos.z, lambda, dt);
+
+    this.orbit.target.x = THREE.MathUtils.damp(this.orbit.target.x, this.camTransitionGoalTarget.x, lambda, dt);
+    this.orbit.target.y = THREE.MathUtils.damp(this.orbit.target.y, this.camTransitionGoalTarget.y, lambda, dt);
+    this.orbit.target.z = THREE.MathUtils.damp(this.orbit.target.z, this.camTransitionGoalTarget.z, lambda, dt);
+
+    const posDist = this.free.position.distanceTo(this.camTransitionGoalPos);
+    const tgtDist = this.orbit.target.distanceTo(this.camTransitionGoalTarget);
+    if (posDist < 0.08 && tgtDist < 0.08) {
+      this.free.position.copy(this.camTransitionGoalPos);
+      this.orbit.target.copy(this.camTransitionGoalTarget);
+      this.camTransitionActive = false;
+    } else {
+      this.camTransitionRaf = requestAnimationFrame(this.stepCameraTransition);
+    }
+    this.orbit.update();
+    this.requestRender();
+  };
+
+  private focusCenter(): Vec3 {
+    if (this.selectedActorId) {
+      const g = this.actors.get(this.selectedActorId);
+      if (g) return [g.position.x, g.position.y + 1.1, g.position.z];
+    }
+    if (this.selectedCameraId) {
+      const vis = this.rigVisuals.get(this.selectedCameraId);
+      if (vis) return [vis.lastPos.x, vis.lastPos.y, vis.lastPos.z];
+    }
+    const first = this.actors.values().next().value;
+    if (first) return [first.position.x, first.position.y + 1.1, first.position.z];
+    return [0, 1, 0];
+  }
+
   frameActorById(id: string) {
     const g = this.actors.get(id);
     if (!g) return;
-    this.setFree(true);
-    this.orbit.target.copy(g.position);
-    this.free.position.copy(g.position).add(this._v1.set(8, 5, 8));
-    this.orbit.update();
-    this.requestRender();
+    const pose = computeQuickViewPose([g.position.x, g.position.y + 1.1, g.position.z], 'perspective', 10);
+    this.glideFreeTo(pose.position, pose.target);
+  }
+
+  focusCameraById(cameraId: string) {
+    const vis = this.rigVisuals.get(cameraId);
+    if (!vis) return;
+    const pose = computeQuickViewPose([vis.lastPos.x, vis.lastPos.y, vis.lastPos.z], 'perspective', 9);
+    this.glideFreeTo(pose.position, pose.target);
+  }
+
+  frameSelected() {
+    const center = this.focusCenter();
+    const pose = computeQuickViewPose(center, 'perspective', 11);
+    this.glideFreeTo(pose.position, pose.target);
+  }
+
+  setQuickView(view: QuickCameraView) {
+    const center = this.focusCenter();
+    const pose = computeQuickViewPose(center, view, view === 'top' ? 22 : 14);
+    this.glideFreeTo(pose.position, pose.target);
   }
 
   focusActors() {
     const first = this.actors.values().next().value;
     if (!first) return;
-    this.setFree(true);
-    this.orbit.target.copy(first.position);
-    this.free.position.copy(first.position).add(this._v1.set(14, 9, 14));
-    this.orbit.update();
-    this.requestRender();
+    const pose = computeQuickViewPose([first.position.x, first.position.y + 1, first.position.z], 'perspective', 16);
+    this.glideFreeTo(pose.position, pose.target);
   }
 
   setFree(on: boolean) {
@@ -384,8 +542,9 @@ export class Visor3D {
     this.orbit.enabled = on && !this.gizmoDragging;
     this.helpers.visible = on;
     if (!on) {
+      this.cancelCameraTransition();
       this.detachGizmoSilent();
-    } else if (this.gizmoTarget) {
+    } else if (this.gizmoTarget || (this.gizmoActorId && this.gizmoTool !== 'select')) {
       this.reattachGizmoToTarget();
     }
     document.querySelector('[data-artefacto=libre]')?.setAttribute('aria-pressed', String(on));
@@ -399,10 +558,116 @@ export class Visor3D {
     this.requestRender();
   }
 
+  setGridVisible(visible: boolean) {
+    if (this.gridVisible === visible) return;
+    this.gridVisible = visible;
+    this.gridHelper.visible = visible;
+    this.requestRender();
+  }
+
+  setStatsEnabled(enabled: boolean) {
+    this.statsEnabled = enabled;
+    if (enabled) {
+      this.lastStatsTime = 0;
+      this.requestRender();
+    }
+  }
+
   setSelectedCameraId(cameraId: string | null) {
     if (this.selectedCameraId === cameraId) return;
     this.selectedCameraId = cameraId;
     this.refreshRigHighlights();
+    this.requestRender();
+  }
+
+  setSelectedActorId(actorId: string | null) {
+    this.selectedActorId = actorId;
+    if (actorId && !this.gizmoTarget) {
+      this.gizmoActorId = this.gizmoTool !== 'select' ? actorId : null;
+    } else if (!actorId) {
+      this.gizmoActorId = null;
+    }
+    this.syncSelectionRing();
+    if (this.isFree && !this.gizmoTarget && this.gizmoActorId && this.gizmoTool !== 'select') {
+      this.reattachGizmoToTarget();
+    } else if (!this.gizmoTarget && !this.gizmoActorId) {
+      this.tc.detach();
+      this.tcHelper.visible = false;
+    }
+    this.requestRender();
+  }
+
+  private selectActorInViewport(actorId: string) {
+    this.selectedActorId = actorId;
+    this.gizmoTarget = null;
+    this.cbs.onCameraSelect?.(null);
+    this.gizmoActorId = this.gizmoTool !== 'select' ? actorId : null;
+    this.syncSelectionRing();
+    if (this.isFree && this.gizmoActorId && this.gizmoTool !== 'select') {
+      this.reattachGizmoToTarget();
+    } else {
+      this.tc.detach();
+      this.tcHelper.visible = false;
+    }
+    this.cbs.onActorSelect?.(actorId);
+    this.requestRender();
+  }
+
+  private syncSelectionRing() {
+    if (!this.selectedActorId) {
+      this.selectionRing.visible = false;
+      return;
+    }
+    const g = this.actors.get(this.selectedActorId);
+    if (!g) {
+      this.selectionRing.visible = false;
+      return;
+    }
+    const groundY = this.heightAt(g.position.x, g.position.z);
+    this.selectionRing.position.set(g.position.x, groundY + 0.08, g.position.z);
+    const isHorse = Boolean(g.userData?.horse);
+    this.selectionRing.scale.setScalar(isHorse ? 1.55 : 1.0);
+    this.selectionRing.visible = true;
+  }
+
+  setGizmoTool(tool: GizmoTool) {
+    this.gizmoTool = tool;
+    if (tool === 'select') {
+      this.gizmoActorId = null;
+      this.gizmoTarget = null;
+      this.tc.detach();
+      this.tcHelper.visible = false;
+      this.cbs.onCameraSelect?.(null);
+      this.requestRender();
+      return;
+    }
+    this.gizmoMode = tool;
+    this.tc.setMode(tool);
+    if (this.gizmoTarget) {
+      this.setGizmoMode(tool);
+      return;
+    }
+    if (this.selectedActorId) {
+      if (!this.isFree) this.setFree(true);
+      this.gizmoActorId = this.selectedActorId;
+      this.reattachGizmoToTarget();
+    } else if (this.selectedCameraId) {
+      this.selectGizmo(this.selectedCameraId, -1, tool);
+      return;
+    }
+    this.requestRender();
+  }
+
+  setGizmoSpace(space: GizmoSpace) {
+    this.gizmoSpace = space;
+    this.tc.setSpace(space);
+    this.requestRender();
+  }
+
+  setSnapEnabled(enabled: boolean) {
+    this.snapEnabled = enabled;
+    this.tc.setTranslationSnap(enabled ? 0.5 : null);
+    this.tc.setRotationSnap(enabled ? Math.PI / 12 : null);
     this.requestRender();
   }
 
@@ -503,57 +768,105 @@ export class Visor3D {
 
   private detachGizmoSilent() {
     this.gizmoTarget = null;
+    this.gizmoActorId = null;
     this.tc.detach();
     this.tcHelper.visible = false;
   }
 
   private reattachGizmoToTarget() {
-    if (!this.isFree || !this.gizmoTarget || this.pilotCameraId) {
+    if (!this.isFree || this.pilotCameraId || (!this.gizmoTarget && !this.gizmoActorId)) {
       this.tc.detach();
       this.tcHelper.visible = false;
       return;
     }
-    const vis = this.rigVisuals.get(this.gizmoTarget.cameraId);
-    const rig = this.last?.scene.cameras?.find(c => c.id === this.gizmoTarget!.cameraId);
-    if (!vis || !rig) {
-      this.tc.detach();
-      this.tcHelper.visible = false;
+    if (this.gizmoTarget) {
+      const vis = this.rigVisuals.get(this.gizmoTarget.cameraId);
+      const rig = this.last?.scene.cameras?.find(c => c.id === this.gizmoTarget!.cameraId);
+      if (!vis || !rig) {
+        this.tc.detach();
+        this.tcHelper.visible = false;
+        return;
+      }
+      if (this.gizmoTarget.index >= 0 && rig.body.kind === 'path' && rig.body.points[this.gizmoTarget.index]) {
+        const pt = rig.body.points[this.gizmoTarget.index];
+        this.gizmoAnchor.position.set(pt[0], pt[1], pt[2]);
+        this.gizmoAnchor.quaternion.identity();
+      } else {
+        this.gizmoAnchor.position.copy(vis.lastPos);
+        this.gizmoAnchor.lookAt(vis.lastTarget);
+      }
+      this.gizmoAnchor.updateMatrixWorld();
+      this.tc.setMode(this.gizmoMode);
+      this.tc.setSpace(this.gizmoSpace);
+      this.tc.attach(this.gizmoAnchor);
+      this.tcHelper.visible = true;
       return;
     }
-    if (this.gizmoTarget.index >= 0 && rig.body.kind === 'path' && rig.body.points[this.gizmoTarget.index]) {
-      const pt = rig.body.points[this.gizmoTarget.index];
-      this.gizmoAnchor.position.set(pt[0], pt[1], pt[2]);
-      this.gizmoAnchor.quaternion.identity();
-    } else {
-      this.gizmoAnchor.position.copy(vis.lastPos);
-      this.gizmoAnchor.lookAt(vis.lastTarget);
+
+    if (this.gizmoActorId && this.gizmoTool !== 'select') {
+      const grp = this.actors.get(this.gizmoActorId);
+      if (!grp) {
+        this.tc.detach();
+        this.tcHelper.visible = false;
+        return;
+      }
+      this.gizmoAnchor.position.copy(grp.position);
+      this.gizmoAnchor.rotation.set(0, grp.rotation.y, 0);
+      this.gizmoAnchor.updateMatrixWorld();
+      this.tc.setMode(this.gizmoMode);
+      this.tc.setSpace(this.gizmoSpace);
+      this.tc.attach(this.gizmoAnchor);
+      this.tcHelper.visible = true;
     }
-    this.gizmoAnchor.updateMatrixWorld();
-    this.tc.setMode(this.gizmoMode);
-    this.tc.attach(this.gizmoAnchor);
-    this.tcHelper.visible = true;
   }
 
   private captureGizmoDragStart() {
-    if (!this.gizmoTarget) return;
-    const vis = this.rigVisuals.get(this.gizmoTarget.cameraId);
-    const rig = this.last?.scene.cameras?.find(c => c.id === this.gizmoTarget!.cameraId);
-    if (!vis || !rig) return;
-    if (this.gizmoTarget.index >= 0 && rig.body.kind === 'path' && rig.body.points[this.gizmoTarget.index]) {
-      const pt = rig.body.points[this.gizmoTarget.index];
-      this.gizmoStartPos.set(pt[0], pt[1], pt[2]);
-      this.gizmoLivePos.copy(this.gizmoStartPos);
-    } else {
-      this.gizmoStartPos.copy(vis.lastPos);
-      this.gizmoStartTarget.copy(vis.lastTarget);
-      this.gizmoStartOffset.copy(vis.lastTarget).sub(vis.lastPos);
-      this.gizmoStartQuat.copy(this.gizmoAnchor.quaternion);
-      this.gizmoLivePos.copy(vis.lastPos);
-      this.gizmoLiveTarget.copy(vis.lastTarget);
+    if (this.gizmoTarget) {
+      const vis = this.rigVisuals.get(this.gizmoTarget.cameraId);
+      const rig = this.last?.scene.cameras?.find(c => c.id === this.gizmoTarget!.cameraId);
+      if (!vis || !rig) return;
+      if (this.gizmoTarget.index >= 0 && rig.body.kind === 'path' && rig.body.points[this.gizmoTarget.index]) {
+        const pt = rig.body.points[this.gizmoTarget.index];
+        this.gizmoStartPos.set(pt[0], pt[1], pt[2]);
+        this.gizmoLivePos.copy(this.gizmoStartPos);
+      } else {
+        this.gizmoStartPos.copy(vis.lastPos);
+        this.gizmoStartTarget.copy(vis.lastTarget);
+        this.gizmoStartOffset.copy(vis.lastTarget).sub(vis.lastPos);
+        this.gizmoStartQuat.copy(this.gizmoAnchor.quaternion);
+        this.gizmoLivePos.copy(vis.lastPos);
+        this.gizmoLiveTarget.copy(vis.lastTarget);
+      }
+      return;
+    }
+    if (this.gizmoActorId) {
+      const grp = this.actors.get(this.gizmoActorId);
+      if (!grp) return;
+      this.gizmoStartPos.copy(grp.position);
+      this.gizmoStartYaw = grp.rotation.y;
+      this.gizmoLivePos.copy(grp.position);
+      this.gizmoLiveYaw = grp.rotation.y;
     }
   }
 
   private applyGizmoDragLive() {
+    if (this.gizmoActorId && !this.gizmoTarget) {
+      const grp = this.actors.get(this.gizmoActorId);
+      if (!grp) return;
+      if (this.gizmoMode === 'translate') {
+        const groundY = this.heightAt(this.gizmoAnchor.position.x, this.gizmoAnchor.position.z);
+        this.gizmoLivePos.set(this.gizmoAnchor.position.x, groundY, this.gizmoAnchor.position.z);
+        grp.position.copy(this.gizmoLivePos);
+        this.gizmoAnchor.position.y = groundY;
+        this.syncSelectionRing();
+      } else {
+        this._e1.setFromQuaternion(this.gizmoAnchor.quaternion, 'YXZ');
+        this.gizmoLiveYaw = this._e1.y;
+        grp.rotation.y = this.gizmoLiveYaw;
+      }
+      return;
+    }
+
     if (!this.gizmoTarget) return;
     const vis = this.rigVisuals.get(this.gizmoTarget.cameraId);
     if (!vis) return;
@@ -591,6 +904,15 @@ export class Visor3D {
   }
 
   private commitGizmoDrag() {
+    if (this.gizmoActorId && !this.gizmoTarget) {
+      const actorId = this.gizmoActorId;
+      this.cbs.onActorTransformCommit?.(
+        actorId,
+        [round3(this.gizmoLivePos.x), round3(this.gizmoLivePos.y), round3(this.gizmoLivePos.z)],
+        round3(this.gizmoLiveYaw),
+      );
+      return;
+    }
     if (!this.gizmoTarget) return;
     const { cameraId, index } = this.gizmoTarget;
     if (index >= 0) {
@@ -817,9 +1139,23 @@ export class Visor3D {
         lance.rotation.x = 1.2;
         grp.add(lance);
       }
-      grp.userData = { horse, mounted: !!a.montura };
+      grp.userData = { horse, mounted: !!a.montura, actorId: a.id };
+      grp.traverse(child => {
+        if ((child as THREE.Mesh).isMesh) {
+          child.userData = { pickKind: 'actor', actorId: a.id };
+          this.actorPickTargets.push(child);
+        }
+      });
       this.actors.set(a.id, grp);
       this.scene.add(grp);
+    }
+
+    // Align reference grid to average actor ground elevation
+    if (scene.actors.length > 0) {
+      const avgY =
+        scene.actors.reduce((acc, a) => acc + this.heightAt(a.position[0], a.position[2]), 0) / scene.actors.length;
+      const first = scene.actors[0];
+      this.gridHelper.position.set(first.position[0], avgY + 0.04, first.position[2]);
     }
 
     if (!this.actorPathsBuilt) {
@@ -1044,11 +1380,13 @@ export class Visor3D {
     for (const a of now) {
       const g = this.actors.get(a.id);
       if (!g) continue;
+      if (this.gizmoDragging && this.gizmoActorId === a.id) continue;
       const rider = a.montura ? now.find(o => o.id === a.montura!.caballoId) : undefined;
       const p = rider ? rider.position : a.position;
       g.position.set(p[0], this.heightAt(p[0], p[2]) + (rider ? 1.3 : 0), p[2]);
       g.rotation.y = (rider ? rider.rotation : a.rotation) ?? 0;
     }
+    this.syncSelectionRing();
 
     // Camera rigs in Vista libre
     const rigs = scene.cameras ?? [];
@@ -1085,7 +1423,7 @@ export class Visor3D {
     }
 
     this.refreshRigHighlights();
-    if (!this.gizmoDragging && this.gizmoTarget) {
+    if (!this.gizmoDragging && (this.gizmoTarget || (this.gizmoActorId && this.gizmoTool !== 'select'))) {
       this.reattachGizmoToTarget();
     }
 
@@ -1120,6 +1458,19 @@ export class Visor3D {
     this.r.setViewport(0, 0, w, h);
     this.r.render(this.scene, this.isFree ? this.free : this.cam);
 
+    if (this.statsEnabled) {
+      const now = performance.now();
+      if (now - this.lastStatsTime > 250) {
+        this.lastStatsTime = now;
+        this.cbs.onRenderStats?.({
+          calls: this.r.info.render.calls,
+          triangles: this.r.info.render.triangles,
+          geometries: this.r.info.memory.geometries,
+          textures: this.r.info.memory.textures,
+        });
+      }
+    }
+
     // Student Inset PiP in Vista libre (bottom-left scissor viewport)
     if (this.isFree && this.studentInset && w >= 320 && h >= 200) {
       const iw = Math.round(clamp(w * 0.25, 168, 260));
@@ -1129,16 +1480,20 @@ export class Visor3D {
 
       const prevHelpers = this.helpers.visible;
       const prevGizmo = this.tcHelper.visible;
+      const prevRing = this.selectionRing.visible;
+      const prevGrid = this.gridHelper.visible;
       const prevAspect = this.cam.aspect;
       this.helpers.visible = false;
       this.tcHelper.visible = false;
+      this.selectionRing.visible = false;
+      this.gridHelper.visible = false;
 
       // Crisp 2px border frame
       this.r.setScissorTest(true);
       this.r.setScissor(ix - 2, iy - 2, iw + 4, ih + 4);
       this.r.setViewport(ix - 2, iy - 2, iw + 4, ih + 4);
       const prevBg = this.scene.background;
-      this.r.setClearColor(0x111110, 1);
+      this.r.setClearColor(0x141413, 1);
       this.r.clear(true, true, false);
 
       // Render student camera view into inset
@@ -1157,6 +1512,8 @@ export class Visor3D {
       this.cam.updateProjectionMatrix();
       this.helpers.visible = prevHelpers;
       this.tcHelper.visible = prevGizmo;
+      this.selectionRing.visible = prevRing;
+      this.gridHelper.visible = prevGrid;
     }
 
     if (this.isSoftwareGl) {
@@ -1173,12 +1530,19 @@ export class Visor3D {
 
   dispose() {
     this.stopFlyLoop();
+    this.cancelCameraTransition();
     if (this.rafPending) cancelAnimationFrame(this.rafPending);
     window.removeEventListener('keydown', this.handlePilotKeyDown);
     window.removeEventListener('keyup', this.handlePilotKeyUp);
     this.resizeObserver.disconnect();
     this.tc.dispose();
     this.orbit.dispose();
+    this.selectionRing.geometry.dispose();
+    (this.selectionRing.material as THREE.Material).dispose();
+    this.gridHelper.geometry.dispose();
+    const gm = this.gridHelper.material;
+    if (Array.isArray(gm)) gm.forEach(m => m.dispose());
+    else gm.dispose();
     this.bodyBoxGeom.dispose();
     this.lensConeGeom.dispose();
     this.waypointSphereGeom.dispose();

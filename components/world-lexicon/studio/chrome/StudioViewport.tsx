@@ -3,9 +3,16 @@
 import type { RefObject } from 'react';
 import type { StudioDirector } from '@/features/story-studio/director';
 import type { Gate, Sequence, Shot, StudioProject, StudioScene, StudioSource, Vec3 } from '@/features/story-studio/model';
+import {
+  DEFAULT_VIEWPORT_GUIDES,
+  type AspectMask,
+  type GizmoSpace,
+  type GizmoTool,
+  type QuickCameraView,
+  type ViewportGuidesState,
+} from '@/features/story-studio/studio-workspace';
 import type { EngineHost } from '../../EngineStage';
 import stageStyles from '../../engine-stage.module.css';
-import { SafeZonesOverlay } from '../../StudioCameraRigs';
 import { StudioReading } from '../../StudioReading';
 import { StudioSceneTransition } from '../../StudioSceneTransition';
 import {
@@ -16,6 +23,7 @@ import {
   type StudioLayoutPrefs,
 } from '../../workspace-layout';
 import { StudioIcon, buttonIcon } from '../StudioIcon';
+import { ViewportGuidesOverlay, type RenderStatsSnapshot } from './ViewportGuidesOverlay';
 import styles from './StudioViewport.module.css';
 
 export type StudioViewportProps = {
@@ -58,6 +66,17 @@ export type StudioViewportProps = {
   cameraGizmo: { cameraId: string; index: number; name: string; count: number; mode: 'translate' | 'rotate' } | null;
   onCameraGizmoMode: (mode: 'translate' | 'rotate') => void;
   onClearCameraGizmo: () => void;
+  gizmoTool?: GizmoTool;
+  onGizmoToolChange?: (tool: GizmoTool) => void;
+  gizmoSpace?: GizmoSpace;
+  onGizmoSpaceChange?: (space: GizmoSpace) => void;
+  snapEnabled?: boolean;
+  onSnapEnabledChange?: (enabled: boolean) => void;
+  viewportGuides?: ViewportGuidesState;
+  onViewportGuidesChange?: (patch: Partial<ViewportGuidesState>) => void;
+  onQuickView?: (view: QuickCameraView) => void;
+  onFrameSelected?: () => void;
+  renderStats?: RenderStatsSnapshot | null;
   onPrevMoment: () => void;
   onPlay: () => void;
   onPause: () => void;
@@ -76,8 +95,8 @@ export type StudioViewportProps = {
 };
 
 /**
- * Visor 3D del Estudio: iframe o hueco compartido, controles superiores de cámara/paneles,
- * barra de transporte y subtítulos/interacciones del modo estudiante.
+ * Visor 3D del Estudio: lienzo compartido, barra de dirección 3D blanca de 3 bloques
+ * (Transformación, Cámara y Encuadre, Vistas y Guías), guías cinematográficas 2D y transporte.
  */
 export function StudioViewport({
   host,
@@ -104,7 +123,6 @@ export function StudioViewport({
   setPanelWidths,
   resetLayout,
   scene,
-  sequence,
   cameraView,
   setCameraView,
   pilotCamera,
@@ -119,6 +137,17 @@ export function StudioViewport({
   cameraGizmo,
   onCameraGizmoMode,
   onClearCameraGizmo,
+  gizmoTool = 'select',
+  onGizmoToolChange,
+  gizmoSpace = 'world',
+  onGizmoSpaceChange,
+  snapEnabled = false,
+  onSnapEnabledChange,
+  viewportGuides,
+  onViewportGuidesChange,
+  onQuickView,
+  onFrameSelected,
+  renderStats,
   onPrevMoment,
   onPlay,
   onPause,
@@ -137,6 +166,8 @@ export function StudioViewport({
 }: StudioViewportProps) {
   const optionText = (o: { label: string; sentenceId?: string }) =>
     (o.sentenceId && source.sentences.find(s => s.id === o.sentenceId)?.text) || o.label;
+
+  const guides: ViewportGuidesState = viewportGuides ?? { ...DEFAULT_VIEWPORT_GUIDES, safeZones };
 
   return (
     <section
@@ -166,7 +197,7 @@ export function StudioViewport({
             </select>
           )}
         </div>
-      ) : host ? (
+      ) : host || inWorkspace ? (
         inWorkspace ? null : <div ref={registerStudioStageSlot} className={stageStyles.slot} />
       ) : (
         <iframe
@@ -181,7 +212,7 @@ export function StudioViewport({
       {(student || playback.state === 'playing') && !activeWorkshopEditor && (
         <StudioSceneTransition effect={playback.stage.sceneEntry} />
       )}
-      {safeZones && !student && <SafeZonesOverlay />}
+      {!student && <ViewportGuidesOverlay guides={guides} renderStats={renderStats} />}
       {!ready && slowViewer && !!renderedZone && (
         <button className={styles.retryViewer} onClick={retryViewer}>
           Reintentar escenario
@@ -199,104 +230,104 @@ export function StudioViewport({
         </button>
       )}
       {!student && (
-        <div className={styles.viewportTop}>
-          <div className={styles.cameraChip}>
-            <StudioIcon name="camera" />
-            <span>
-              Cámara de dirección<strong>{sequence.name}</strong>
-            </span>
-          </div>
-          <div className={styles.viewportTools}>
-            <button aria-pressed={focusMode} onClick={() => setFocusMode(value => !value)}>
-              {focusMode ? 'Mostrar paneles' : 'Enfocar'}
-            </button>
-            <details className={styles.layoutOptions}>
-              <summary>Paneles</summary>
-              <div>
-                <label className={styles.layoutCheck}>
-                  <input
-                    type="checkbox"
-                    checked={!studioLayout.leftCollapsed}
-                    onChange={e => updateStudioLayout({ leftCollapsed: !e.target.checked, focusMode: false })}
-                  />
-                  Panel izquierdo
-                </label>
-                <label className={styles.layoutCheck}>
-                  <input
-                    type="checkbox"
-                    checked={!studioLayout.rightCollapsed}
-                    onChange={e => updateStudioLayout({ rightCollapsed: !e.target.checked, focusMode: false })}
-                  />
-                  Propiedades
-                </label>
-                <label className={styles.layoutCheck}>
-                  <input
-                    type="checkbox"
-                    checked={!studioLayout.dockCollapsed}
-                    onChange={e => updateStudioLayout({ dockCollapsed: !e.target.checked, focusMode: false })}
-                  />
-                  Secuencia y dirección
-                </label>
-                <label>
-                  Biblioteca · {panelWidths.library} px
-                  <input
-                    aria-label="Ancho de biblioteca"
-                    type="range"
-                    min={STUDIO_LEFT_MIN}
-                    max={STUDIO_LEFT_MAX}
-                    step="8"
-                    value={panelWidths.library}
-                    onChange={e => setPanelWidths(value => ({ ...value, library: Number(e.target.value) }))}
-                  />
-                </label>
-                <label>
-                  Inspector · {panelWidths.inspector} px
-                  <input
-                    aria-label="Ancho del inspector"
-                    type="range"
-                    min={STUDIO_RIGHT_MIN}
-                    max={STUDIO_RIGHT_MAX}
-                    step="8"
-                    value={panelWidths.inspector}
-                    onChange={e => setPanelWidths(value => ({ ...value, inspector: Number(e.target.value) }))}
-                  />
-                </label>
-                <button onClick={resetLayout}>Restablecer paneles</button>
-              </div>
-            </details>
+        <div className={styles.viewportTop} data-testid="viewport-director-bar">
+          {/* Bloque Izquierdo: Transformación 3D */}
+          <div className={styles.barGroup} role="toolbar" aria-label="Herramientas de transformación 3D">
             <button
-              aria-pressed={!!scene.cameraLocked}
-              title={
-                scene.cameraLocked
-                  ? 'La cámara del estudiante no cambia aunque muevas tu vista. Pulsa para desbloquearla.'
-                  : 'Fija la cámara del estudiante y pasa a «Vista libre»: te mueves, te acercas y editas de cerca sin cambiar lo que verá el estudiante.'
-              }
-              onClick={toggleCameraLock}
+              type="button"
+              aria-label="Seleccionar (Q)"
+              aria-pressed={gizmoTool === 'select'}
+              title="Seleccionar en 3D (Q)"
+              onClick={() => onGizmoToolChange?.('select')}
             >
-              {scene.cameraLocked ? '🔒 Fijada' : '🔓 Fijar cámara'}
+              <StudioIcon name="cursor" />
+              <span className={styles.toolLabel}>Seleccionar</span>
+              <span className={styles.kbdHint}>Q</span>
             </button>
+            <button
+              type="button"
+              aria-label="Mover (W)"
+              aria-pressed={gizmoTool === 'translate'}
+              title="Mover en 3D por ejes X/Y/Z (W)"
+              onClick={() => onGizmoToolChange?.('translate')}
+            >
+              <StudioIcon name="move" />
+              <span className={styles.toolLabel}>Mover</span>
+              <span className={styles.kbdHint}>W</span>
+            </button>
+            <button
+              type="button"
+              aria-label="Rotar (E)"
+              aria-pressed={gizmoTool === 'rotate'}
+              title="Rotar en 3D (E)"
+              onClick={() => onGizmoToolChange?.('rotate')}
+            >
+              <StudioIcon name="rotate" />
+              <span className={styles.toolLabel}>Rotar</span>
+              <span className={styles.kbdHint}>E</span>
+            </button>
+            <span className={styles.barDivider} aria-hidden="true" />
+            <button
+              type="button"
+              aria-pressed={gizmoSpace === 'local'}
+              title="Alternar coordenadas Mundo / Local (X)"
+              onClick={() => onGizmoSpaceChange?.(gizmoSpace === 'world' ? 'local' : 'world')}
+            >
+              {gizmoSpace === 'world' ? 'Mundo' : 'Local'}
+            </button>
+            <button
+              type="button"
+              aria-pressed={snapEnabled}
+              title="Ajuste magnético a rejilla: 0,5 m / 15°"
+              onClick={() => onSnapEnabledChange?.(!snapEnabled)}
+            >
+              Snap
+            </button>
+          </div>
+
+          {/* Bloque Central: Cámara y Encuadre */}
+          <div className={styles.barGroup} role="toolbar" aria-label="Cámara y encuadre">
             {setCameraView && (
               <button
                 type="button"
                 data-artefacto="libre"
                 aria-pressed={cameraView === 'free'}
-                title="Alterna entre la cámara de la historia y la Vista libre (para manipular cámaras 3D con gizmo o menú contextual)"
+                title="Alterna entre la cámara de la historia y la Vista libre"
                 onClick={() => setCameraView(cameraView === 'free' ? 'camera' : 'free')}
               >
-                {cameraView === 'free' ? 'Vista libre' : 'Ver libre'}
-              </button>
-            )}
-            {cameraView === 'free' && (
-              <button
-                aria-pressed={studentInset}
-                title="Recuadro abajo a la izquierda con lo que ve el estudiante en este instante"
-                onClick={() => setStudentInset(v => !v)}
-              >
-                Recuadro del estudiante
+                <StudioIcon name="look" />
+                <span>{cameraView === 'free' ? 'Vista libre' : 'Cámara activa'}</span>
               </button>
             )}
             <button
-              title="Guardar el encuadre actual"
+              type="button"
+              className={scene.cameraLocked ? styles.lockActive : undefined}
+              aria-pressed={!!scene.cameraLocked}
+              title={
+                scene.cameraLocked
+                  ? 'La cámara del estudiante está fijada. Pulsa para desbloquearla.'
+                  : 'Fija la cámara del estudiante y pasa a Vista libre para editar sin alterar el plano.'
+              }
+              onClick={toggleCameraLock}
+            >
+              <StudioIcon name="lock" />
+              <span>{scene.cameraLocked ? 'Fijada' : 'Fijar cámara'}</span>
+            </button>
+            {cameraView === 'free' && (
+              <button
+                type="button"
+                aria-label="PiP estudiante"
+                aria-pressed={studentInset}
+                title="Mostrar u ocultar el recuadro PiP de lo que ve el estudiante"
+                onClick={() => setStudentInset(v => !v)}
+              >
+                PiP<span className={styles.toolLabel}> estudiante</span>
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Capturar plano"
+              title="Guardar el encuadre actual en el plano de la escena"
               disabled={!!scene.cameraLocked}
               onClick={() =>
                 captureCamera(({ shot }) =>
@@ -306,8 +337,157 @@ export function StudioViewport({
                 )
               }
             >
-              {buttonIcon('camera', 'Capturar plano')}
+              <StudioIcon name="camera" />
+              <span>Capturar<span className={styles.toolLabel}> plano</span></span>
             </button>
+          </div>
+
+          {/* Bloque Derecho: Vistas y Guías */}
+          <div className={styles.barGroup}>
+            {focusMode && (
+              <button
+                type="button"
+                aria-pressed={focusMode}
+                title="Salir del modo Enfoque y restaurar paneles"
+                onClick={() => setFocusMode(false)}
+              >
+                Salir de Enfoque
+              </button>
+            )}
+            <details className={styles.layoutOptions}>
+              <summary>
+                <StudioIcon name="grid" />
+                <span>Vistas y guías</span>
+              </summary>
+              <div className={styles.menuPopover}>
+                <div className={styles.menuSection}>
+                  <span className={styles.menuHeading}>Vistas rápidas</span>
+                  <div className={styles.quickViewsGrid}>
+                    <button type="button" onClick={() => onQuickView?.('perspective')}>
+                      Perspectiva
+                    </button>
+                    <button type="button" onClick={() => onQuickView?.('top')}>
+                      Superior
+                    </button>
+                    <button type="button" onClick={() => onQuickView?.('front')}>
+                      Frontal
+                    </button>
+                    <button type="button" onClick={() => onQuickView?.('side')}>
+                      Lateral
+                    </button>
+                  </div>
+                  <button type="button" className={styles.menuResetBtn} onClick={() => onFrameSelected?.()}>
+                    Encuadrar selección (F)
+                  </button>
+                </div>
+
+                <div className={styles.menuSection}>
+                  <span className={styles.menuHeading}>Guías del visor</span>
+                  <label className={styles.layoutCheck}>
+                    <input
+                      type="checkbox"
+                      checked={guides.grid}
+                      onChange={e => onViewportGuidesChange?.({ grid: e.target.checked })}
+                    />
+                    Rejilla 3D
+                  </label>
+                  <label className={styles.layoutCheck}>
+                    <input
+                      type="checkbox"
+                      checked={guides.ruleOfThirds}
+                      onChange={e => onViewportGuidesChange?.({ ruleOfThirds: e.target.checked })}
+                    />
+                    Regla de tercios
+                  </label>
+                  <label className={styles.layoutCheck}>
+                    <input
+                      type="checkbox"
+                      checked={guides.safeZones}
+                      onChange={e => onViewportGuidesChange?.({ safeZones: e.target.checked })}
+                    />
+                    Zonas seguras
+                  </label>
+                  <label className={styles.layoutCheck}>
+                    <input
+                      type="checkbox"
+                      checked={guides.stats}
+                      onChange={e => onViewportGuidesChange?.({ stats: e.target.checked })}
+                    />
+                    Métricas de render
+                  </label>
+                  <span className={styles.menuHeading} style={{ marginTop: 4 }}>
+                    Máscara cinematográfica
+                  </span>
+                  <div className={styles.maskRow}>
+                    {(['none', '16:9', '2.39:1'] as AspectMask[]).map(mode => (
+                      <button
+                        key={mode}
+                        type="button"
+                        aria-pressed={guides.aspectMask === mode}
+                        onClick={() => onViewportGuidesChange?.({ aspectMask: mode })}
+                      >
+                        {mode === 'none' ? 'Libre' : mode}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className={styles.menuSection}>
+                  <span className={styles.menuHeading}>Paneles del espacio</span>
+                  <label className={styles.layoutCheck}>
+                    <input
+                      type="checkbox"
+                      checked={!studioLayout.leftCollapsed}
+                      onChange={e => updateStudioLayout({ leftCollapsed: !e.target.checked, focusMode: false })}
+                    />
+                    Panel izquierdo
+                  </label>
+                  <label className={styles.layoutCheck}>
+                    <input
+                      type="checkbox"
+                      checked={!studioLayout.rightCollapsed}
+                      onChange={e => updateStudioLayout({ rightCollapsed: !e.target.checked, focusMode: false })}
+                    />
+                    Propiedades
+                  </label>
+                  <label className={styles.layoutCheck}>
+                    <input
+                      type="checkbox"
+                      checked={!studioLayout.dockCollapsed}
+                      onChange={e => updateStudioLayout({ dockCollapsed: !e.target.checked, focusMode: false })}
+                    />
+                    Secuencia y dirección
+                  </label>
+                  <label>
+                    Izquierda · {panelWidths.library} px
+                    <input
+                      aria-label="Ancho de biblioteca"
+                      type="range"
+                      min={STUDIO_LEFT_MIN}
+                      max={STUDIO_LEFT_MAX}
+                      step="8"
+                      value={panelWidths.library}
+                      onChange={e => setPanelWidths(value => ({ ...value, library: Number(e.target.value) }))}
+                    />
+                  </label>
+                  <label>
+                    Inspector · {panelWidths.inspector} px
+                    <input
+                      aria-label="Ancho del inspector"
+                      type="range"
+                      min={STUDIO_RIGHT_MIN}
+                      max={STUDIO_RIGHT_MAX}
+                      step="8"
+                      value={panelWidths.inspector}
+                      onChange={e => setPanelWidths(value => ({ ...value, inspector: Number(e.target.value) }))}
+                    />
+                  </label>
+                  <button type="button" className={styles.menuResetBtn} onClick={resetLayout}>
+                    Restablecer paneles
+                  </button>
+                </div>
+              </div>
+            </details>
           </div>
         </div>
       )}

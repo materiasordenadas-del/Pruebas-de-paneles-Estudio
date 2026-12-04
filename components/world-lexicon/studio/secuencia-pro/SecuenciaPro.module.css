@@ -122,6 +122,261 @@
   background: var(--hover) !important;
 }
 
+.addTrackBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  min-height: 0;
+  padding: 0 8px;
+  border: 1px solid #181816;
+  border-radius: 5px;
+  background: #181816;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.12s ease, opacity 0.12s ease;
+}
+
+.addTrackBtn:hover:not(:disabled) {
+  background: #32322e;
+}
+
+.addTrackBtn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.addTrackBtn:focus-visible {
+  outline: 2px solid #111110;
+  outline-offset: 1px;
+}
+
+.addTrackFooterBtn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 28px;
+  min-height: 0;
+  flex-shrink: 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: #fafaf8;
+  color: var(--text2);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-align: left;
+  padding: 0 10px 0 14px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.addTrackFooterBtn:hover:not(:disabled) {
+  background: #f0f0ec;
+  color: #111110;
+}
+
+.addTrackFooterBtn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.trackRenameForm {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 30px;
+  padding: 2px 8px;
+  border-bottom: 1px solid var(--line);
+  background: #f5f5f2;
+  flex-shrink: 0;
+}
+
+.trackRenameInput {
+  width: 100%;
+  height: 22px;
+  min-height: 0;
+  padding: 0 6px;
+  border: 1px solid #181816;
+  border-radius: 4px;
+  background: #fff;
+  color: #111110;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.addTrackPopover {
+  position: fixed;
+  z-index: 1050;
+  width: 316px;
+  max-width: calc(100vw - 16px);
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid #d4d3cd;
+  border-radius: 10px;
+  box-shadow: 0 16px 38px rgba(17, 17, 16, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: #171715;
+}
+
+.addTrackPopoverHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #ecebe7;
+}
+
+.addTrackPopoverHead strong {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #111110;
+}
+
+.addTrackCloseBtn {
+  width: 24px;
+  height: 24px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #6b6b65;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.addTrackCloseBtn:hover {
+  background: #f1f0ec;
+  color: #111110;
+}
+
+.addTrackKinds {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.addTrackKindBtn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  width: 100%;
+  min-height: 0;
+  padding: 6px 9px;
+  border: 1px solid #e4e3de;
+  border-radius: 7px;
+  background: #fafaf8;
+  color: #171715;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.1s ease, border-color 0.1s ease;
+}
+
+.addTrackKindBtn:hover {
+  background: #f3f2ee;
+  border-color: #c8c6be;
+}
+
+.addTrackKindBtn[aria-checked='true'] {
+  background: #181816;
+  border-color: #181816;
+  color: #ffffff;
+}
+
+.addTrackKindBtn b {
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.addTrackKindBtn small {
+  font-size: 10.5px;
+  color: #66655e;
+}
+
+.addTrackKindBtn[aria-checked='true'] small {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.addTrackField {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4f4f4a;
+}
+
+.addTrackField input,
+.addTrackField select {
+  width: 100%;
+  height: 30px;
+  min-height: 0;
+  padding: 0 8px;
+  border: 1px solid #d5d4ce;
+  border-radius: 6px;
+  background: #fff;
+  color: #111110;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.addTrackField input:focus-visible,
+.addTrackField select:focus-visible {
+  outline: 2px solid #181816;
+  outline-offset: 1px;
+}
+
+.addTrackActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  padding-top: 4px;
+}
+
+.addTrackCancelBtn,
+.addTrackConfirmBtn {
+  height: 28px;
+  min-height: 0;
+  padding: 0 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.addTrackCancelBtn {
+  border: 1px solid #d5d4ce;
+  background: #fff;
+  color: #3a3a36;
+}
+
+.addTrackCancelBtn:hover {
+  background: #f3f2ee;
+}
+
+.addTrackConfirmBtn {
+  border: 1px solid #181816;
+  background: #181816;
+  color: #fff;
+}
+
+.addTrackConfirmBtn:hover {
+  background: #30302c;
+}
+
 .proBody {
   flex: 1;
   min-height: 0;
@@ -171,6 +426,28 @@
   background: #eef3ff;
   color: var(--cam-accent);
   box-shadow: inset 3px 0 0 var(--cam-accent);
+}
+
+.trackLabelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.trackLabelName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trackKindHint {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text3);
+  flex-shrink: 0;
 }
 
 .tallLabel {

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, type ReactNode } from 'react';
 import type { Cue, StudioScene } from '@/features/story-studio/model';
 import type { EngineHost } from '../../EngineStage';
+import { InspectorSection } from '../controls/InspectorSection';
 import type { PointerSplitEvent } from '../hooks/useStudioLayout';
 import { STUDIO_TABS, type StudioTab } from '../studio-constants';
+import { StudioIcon } from '../StudioIcon';
 import styles from './InspectorContainer.module.css';
 
 const TAB_LABELS: Record<StudioTab, string> = {
@@ -39,11 +41,15 @@ export type InspectorContainerProps = {
   sceneContent: ReactNode;
   activeTabContent: ReactNode;
   focusRequest?: InspectorFocusRequest | null;
+  breadcrumb?: readonly string[];
+  searchQuery?: string;
+  onSearchQueryChange?: (q: string) => void;
 };
 
 /**
  * Contenedor de la columna derecha (Propiedades): divisor arrastrable, cabecera,
- * pestañas de inspector y cabecera común de escenario/taller.
+ * pestañas de inspector, miga de pan contextual y filtro rápido de secciones.
+ * El bloque de Escenario y Taller vive exclusivamente en la pestaña Escena.
  */
 export function InspectorContainer({
   rightCollapsed,
@@ -63,6 +69,9 @@ export function InspectorContainer({
   sceneContent,
   activeTabContent,
   focusRequest,
+  breadcrumb,
+  searchQuery = '',
+  onSearchQueryChange,
 }: InspectorContainerProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -85,6 +94,8 @@ export function InspectorContainer({
       if (timer) window.clearTimeout(timer);
     };
   }, [focusRequest, rightCollapsed, tab]);
+
+  const crumbs = breadcrumb?.length ? breadcrumb : [scene.name || 'Escena', TAB_LABELS[tab]];
 
   return (
     <aside className={styles.rightDock} data-studio-role="right" aria-label="Dirección y acciones" aria-hidden={rightCollapsed || undefined}>
@@ -113,50 +124,102 @@ export function InspectorContainer({
             </button>
           ))}
         </div>
-        <div className={styles.inspector} ref={scrollRef}>
-          {tab === 'scene' && sceneContent}
-          {!student && (
-            <>
-              <label>
-                Escenario de esta escena
-                <select
-                  aria-label="Escenario de la escena"
-                  value={scene.zoneId}
-                  disabled={!connected && !!scene.zoneId}
-                  onChange={e => chooseScenario(e.target.value)}
+        <div className={styles.contextBar}>
+          <nav className={styles.breadcrumb} aria-label="Contexto de selección">
+            {crumbs.map((part, idx) => (
+              <Fragment key={`${idx}-${part}`}>
+                {idx > 0 && <span className={styles.breadcrumbSep} aria-hidden="true">›</span>}
+                <span className={idx === crumbs.length - 1 ? styles.breadcrumbCurrent : styles.breadcrumbPart} title={part}>
+                  {part}
+                </span>
+              </Fragment>
+            ))}
+          </nav>
+          {onSearchQueryChange && (
+            <div className={styles.filterWrap}>
+              <span className={styles.filterIcon} aria-hidden="true">
+                <StudioIcon name="search" />
+              </span>
+              <input
+                type="search"
+                className={styles.filterInput}
+                aria-label="Filtrar secciones de propiedades"
+                placeholder="Filtrar propiedades…"
+                value={searchQuery}
+                onChange={e => onSearchQueryChange(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className={styles.filterClear}
+                  aria-label="Limpiar filtro"
+                  onClick={() => onSearchQueryChange('')}
                 >
-                  {!scene.zoneId && <option value="">Sin escenario</option>}
-                  {!!scene.zoneId && !zoneOptions.some(z => z.id === scene.zoneId) && <option value={scene.zoneId}>{scene.zoneId}</option>}
-                  {zoneOptions.map(z => (
-                    <option key={z.id} value={z.id}>
-                      {z.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button className={styles.wideButton} onClick={() => void openWorkshop()}>
-                Taller · cuerpo, rostro y comportamientos ↗
-              </button>
-              <div className={styles.worldLinks}>
-                <a href={scene.zoneId ? `?modo=visor&zone=${encodeURIComponent(scene.zoneId)}` : '?modo=visor'}>Ver escenario ↗</a>
-                <a
-                  href="?modo=editor"
-                  onClick={event => {
-                    if (host) {
-                      event.preventDefault();
-                      host.setMode('editor');
-                    }
-                  }}
-                >
-                  Editar escenario ↗
-                </a>
-              </div>
-              {selectedCue?.kind === 'actor' && selectedCue.behavior && (
-                <p className={styles.hint}>{selectedCue.behavior.name} · variante del Taller · pendiente de revisión visual</p>
+                  ✕
+                </button>
               )}
+            </div>
+          )}
+        </div>
+        <div className={styles.inspector} ref={scrollRef}>
+          {tab === 'scene' && (
+            <>
+              {!student && (
+                <InspectorSection
+                  id="scene-stage"
+                  title="Escenario y Taller"
+                  meta={zoneOptions.find(z => z.id === scene.zoneId)?.label.split(' / ').at(-1) ?? (scene.zoneId || 'Sin escenario')}
+                  defaultOpen
+                  searchQuery={searchQuery}
+                  keywords="escenario zona taller editor visor"
+                >
+                  <label>
+                    Escenario de esta escena
+                    <select
+                      aria-label="Escenario de la escena"
+                      value={scene.zoneId}
+                      disabled={!connected && !!scene.zoneId}
+                      onChange={e => chooseScenario(e.target.value)}
+                    >
+                      {!scene.zoneId && <option value="">Sin escenario</option>}
+                      {!!scene.zoneId && !zoneOptions.some(z => z.id === scene.zoneId) && <option value={scene.zoneId}>{scene.zoneId}</option>}
+                      {zoneOptions.map(z => (
+                        <option key={z.id} value={z.id}>
+                          {z.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button className={styles.wideButton} onClick={() => void openWorkshop()}>
+                    Taller · cuerpo, rostro y comportamientos ↗
+                  </button>
+                  <div className={styles.worldLinks}>
+                    <a href={scene.zoneId ? `?modo=visor&zone=${encodeURIComponent(scene.zoneId)}` : '?modo=visor'}>Ver escenario ↗</a>
+                    <a
+                      href="?modo=editor"
+                      onClick={event => {
+                        if (host) {
+                          event.preventDefault();
+                          host.setMode('editor');
+                        }
+                      }}
+                    >
+                      Editar escenario ↗
+                    </a>
+                  </div>
+                </InspectorSection>
+              )}
+              {sceneContent}
             </>
           )}
-          {tab !== 'scene' && activeTabContent}
+          {tab !== 'scene' && (
+            <>
+              {!student && selectedCue?.kind === 'actor' && selectedCue.behavior && (
+                <p className={styles.hint}>{selectedCue.behavior.name} · variante del Taller · pendiente de revisión visual</p>
+              )}
+              {activeTabContent}
+            </>
+          )}
         </div>
       </section>
     </aside>

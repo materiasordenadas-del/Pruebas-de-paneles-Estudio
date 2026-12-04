@@ -1,6 +1,6 @@
 "use client";
 
-import type { MutableRefObject } from 'react';
+import { useRef, type MutableRefObject } from 'react';
 import { applyDirection, describeDirection, proposeDirection } from '@/features/story-studio/auto-director';
 import {
   autoStageDialogue,
@@ -10,6 +10,12 @@ import {
   stageUnusedSentences,
   suggestSentence,
 } from '@/features/story-studio/editing';
+import {
+  addCustomTrack,
+  findCustomTrack,
+  removeCustomTrack,
+  renameCustomTrack,
+} from '@/features/story-studio/secuencia-pro';
 import {
   chainCueToPrevious,
   clearTrack,
@@ -29,6 +35,7 @@ import {
   validateProject,
   type Actor,
   type Cue,
+  type CustomTrackKind,
   type Sequence,
   type Shot,
   type StudioProject,
@@ -96,6 +103,8 @@ export function useStudioCommands({
   captureCamera,
   focusSpeaker,
 }: UseStudioCommandsParams) {
+  const pendingSoundTargetRef = useRef<{ trackId?: string; at?: number } | null>(null);
+
   const replaceActorModel = (characterId: string) => {
     if (!actor) return;
     if (scene.sequences.some(s => s.cues.some(c => c.kind === 'actor' && c.actorId === actor.id && c.behavior && c.behavior.characterId !== characterId))) {
@@ -187,6 +196,7 @@ export function useStudioCommands({
       );
     }
     if (kind === 'sound') {
+      pendingSoundTargetRef.current = null;
       setSoundPicker(true);
       return;
     }
@@ -216,14 +226,18 @@ export function useStudioCommands({
   };
 
   const submitSoundUrl = () => {
+    const pending = pendingSoundTargetRef.current;
+    const targetTrack: TrackKey = pending?.trackId ? `custom:${pending.trackId}` : 'sound';
+    const at = pending?.at !== undefined ? pending.at : nextCueStart(sequence, targetTrack, playhead);
     const cue: Cue = {
       id: uid(),
       kind: 'sound',
-      at: nextCueStart(sequence, 'sound', playhead),
+      at,
       duration: 3,
       audioUrl: soundUrl,
       volume: 0.5,
       label: 'Sonido ambiente',
+      ...(pending?.trackId ? { trackId: pending.trackId } : {}),
     };
     const copy = cloneProjectPreservingRecordings(project);
     sequenceList(copy).find(x => x.sequence.id === sequenceId)!.sequence.cues.push(cue);
@@ -231,6 +245,7 @@ export function useStudioCommands({
       validateProject(copy, source);
       change(copy);
       setSelectedCueId(cue.id);
+      pendingSoundTargetRef.current = null;
       setSoundPicker(false);
       setSoundUrl('');
     } catch (error) {
@@ -251,6 +266,87 @@ export function useStudioCommands({
   const addCueOnTrack = (track: TrackKey, at: number) => {
     const start = Math.round(Math.max(0, at) * 100) / 100;
     const base = { id: uid(), duration: 3 };
+    if (track.startsWith('custom:')) {
+      const custom = findCustomTrack(sequence, track);
+      if (!custom) {
+        setStatus('La pista personalizada ya no existe en este momento.');
+        return;
+      }
+      if (custom.kind === 'camera') {
+        captureCamera(({ shot }) => {
+          editSequence(s =>
+            s.cues.push({
+              ...base,
+              at: start,
+              trackId: custom.id,
+              kind: 'camera',
+              shot,
+              label: `Plano ${s.cues.filter(c => c.kind === 'camera').length + 1}`,
+            }),
+          );
+          setSelectedCueId(base.id);
+          setStatus(`Plano capturado en «${custom.name}» (${start.toFixed(2)} s).`);
+        });
+        return;
+      }
+      if (custom.kind === 'actor') {
+        const targetActorId = custom.actorId ?? actor?.id ?? scene.actors[0]?.id;
+        if (!targetActorId || !scene.actors.some(a => a.id === targetActorId)) {
+          setStatus('Añade primero un personaje a la escena para crear una actuación.');
+          return;
+        }
+        editSequence(s =>
+          s.cues.push({ ...base, at: start, trackId: custom.id, kind: 'actor', actorId: targetActorId, action: 'idle' }),
+        );
+        setSelectedCueId(base.id);
+        setStatus(`Actuación añadida en «${custom.name}» (${start.toFixed(2)} s).`);
+        return;
+      }
+      if (custom.kind === 'dialogue') {
+        const sentenceId = suggestSentence(project, source);
+        if (!sentenceId) {
+          setStatus('La Story no tiene frases todavía.');
+          return;
+        }
+        const text = source.sentences.find(s => s.id === sentenceId)?.text ?? '';
+        editSequence(s =>
+          s.cues.push({
+            ...base,
+            at: start,
+            trackId: custom.id,
+            duration: dialogueDuration(text),
+            kind: 'dialogue',
+            sentenceId,
+            speakerId: guessSpeaker(text, scene.actors, lastSpeakerId),
+          }),
+        );
+        setSelectedCueId(base.id);
+        setStatus(`Intervención añadida en «${custom.name}» (${start.toFixed(2)} s).`);
+        return;
+      }
+      if (custom.kind === 'sound') {
+        pendingSoundTargetRef.current = { trackId: custom.id, at: start };
+        setSoundPicker(true);
+        return;
+      }
+      if (custom.kind === 'light') {
+        editSequence(s =>
+          s.cues.push({
+            ...base,
+            duration: 8,
+            at: start,
+            trackId: custom.id,
+            kind: 'light',
+            light: { ...LIGHT_PRESETS.anochecer.light },
+            easing: 'easeInOut',
+            label: LIGHT_PRESETS.anochecer.label,
+          }),
+        );
+        setSelectedCueId(base.id);
+        setStatus(`Transición de luz añadida en «${custom.name}» (${start.toFixed(2)} s).`);
+        return;
+      }
+    }
     if (track === 'camera') {
       captureCamera(({ shot }) => {
         editSequence(s =>
@@ -305,6 +401,7 @@ export function useStudioCommands({
       return;
     }
     if (track === 'sound') {
+      pendingSoundTargetRef.current = { at: start };
       setSoundPicker(true);
       return;
     }
@@ -323,6 +420,55 @@ export function useStudioCommands({
       setSelectedCueId(base.id);
       setStatus(`Transición de luz añadida en ${start.toFixed(2)} s.`);
     }
+  };
+
+  const addTimelineTrack = (opts: { kind: CustomTrackKind; name?: string; actorId?: string }) => {
+    const resolvedActor = opts.kind === 'actor' ? scene.actors.find(a => a.id === opts.actorId) : undefined;
+    try {
+      let createdName = '';
+      editSequence(s => {
+        const res = addCustomTrack(s, {
+          kind: opts.kind,
+          name: opts.name,
+          actorId: resolvedActor?.id,
+          actorName: resolvedActor?.name,
+        });
+        createdName = res.track.name;
+        s.customTracks = res.sequence.customTracks;
+      });
+      if (createdName) setStatus(`Nueva pista «${createdName}» añadida al momento.`);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : 'No se pudo añadir la pista.');
+    }
+  };
+
+  const renameTimelineTrack = (trackId: string, name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    editSequence(s => {
+      const next = renameCustomTrack(s, trackId, clean);
+      s.customTracks = next.customTracks;
+    });
+    setStatus(`Pista renombrada a «${clean}».`);
+  };
+
+  const deleteTimelineTrack = (trackId: string) => {
+    const target = sequence.customTracks?.find(t => t.id === trackId);
+    if (!target) return;
+    let removedCount = 0;
+    editSequence(s => {
+      const res = removeCustomTrack(s, trackId);
+      removedCount = res.removedCues;
+      s.cues = res.sequence.cues;
+      if (res.sequence.customTracks) s.customTracks = res.sequence.customTracks;
+      else delete s.customTracks;
+    });
+    setSelectedCueId(null);
+    setStatus(
+      removedCount > 0
+        ? `Pista «${target.name}» eliminada (${removedCount} ${removedCount === 1 ? 'acción eliminada' : 'acciones eliminadas'}). Ctrl + Z para deshacer.`
+        : `Pista «${target.name}» eliminada. Ctrl + Z para deshacer.`,
+    );
   };
 
   const splitTimelineCue = (cueId: string, at: number) => {
@@ -447,5 +593,8 @@ export function useStudioCommands({
     chainTimelineCueToPrevious,
     resizeTimelineCue,
     clearTimelineTrack,
+    addTimelineTrack,
+    renameTimelineTrack,
+    deleteTimelineTrack,
   };
 }

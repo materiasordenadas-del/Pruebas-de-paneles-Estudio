@@ -2,6 +2,7 @@
 
 import { createPortal } from 'react-dom';
 import type { AutosaveState } from '@/features/story-studio/historias-client';
+import { WORKSPACE_PRESETS, type WorkspacePresetId } from '@/features/story-studio/studio-workspace';
 import type { EngineHost } from '../../EngineStage';
 import { StudioIcon, buttonIcon } from '../StudioIcon';
 import { STUDIO_SHORTCUTS } from '../studio-constants';
@@ -42,6 +43,9 @@ export type StudioToolbarProps = {
   onExportProject: () => void;
   onCloseToMenu: () => void;
   onPublish: () => void;
+  activePreset?: WorkspacePresetId | null;
+  onApplyPreset?: (presetId: WorkspacePresetId) => void;
+  onOpenCommandPalette?: () => void;
 };
 
 /**
@@ -84,6 +88,9 @@ export function StudioToolbar({
   onExportProject,
   onCloseToMenu,
   onPublish,
+  activePreset,
+  onApplyPreset,
+  onOpenCommandPalette,
 }: StudioToolbarProps) {
   const statusSubtitle = saving
     ? 'Guardando…'
@@ -189,8 +196,40 @@ export function StudioToolbar({
     </span>
   );
 
+  const presetSwitcher = !student && onApplyPreset ? (
+    <div className={styles.presetGroup} role="group" aria-label="Espacios de trabajo">
+      {WORKSPACE_PRESETS.map(preset => (
+        <button
+          key={preset.id}
+          type="button"
+          aria-pressed={activePreset === preset.id}
+          title={`${preset.label}: ${preset.description}`}
+          onClick={() => onApplyPreset(preset.id)}
+        >
+          {preset.shortLabel}
+        </button>
+      ))}
+    </div>
+  ) : null;
+
+  const commandPaletteTrigger = !student && onOpenCommandPalette ? (
+    <button
+      type="button"
+      className={styles.commandBtn}
+      aria-label="Abrir paleta de comandos (Ctrl+K)"
+      title="Paleta de comandos (Ctrl + K)"
+      onClick={onOpenCommandPalette}
+    >
+      <StudioIcon name="search" />
+      <span>Buscar</span>
+      <kbd className={styles.commandKbd}>Ctrl K</kbd>
+    </button>
+  ) : null;
+
   const trailingActions = (
     <>
+      {presetSwitcher}
+      {commandPaletteTrigger}
       <span className={styles.location}>{zoneLabel}⌄</span>
       <button aria-label="Deshacer" title="Deshacer (Ctrl + Z)" disabled={!canUndo || student} onClick={onUndo}>
         <StudioIcon name="undo" />
@@ -245,7 +284,7 @@ export function StudioToolbar({
           title={student ? 'Volver a editar la historia' : 'Reproducir la historia como el estudiante'}
           onClick={onToggleStudent}
         >
-          {buttonIcon(student ? 'flow' : 'play', student ? 'Volver a editar' : 'Reproducir historia')}
+          {buttonIcon(student ? 'flow' : 'play', student ? 'Editar' : 'Reproducir')}
         </button>
         {trailingActions}
       </div>,
